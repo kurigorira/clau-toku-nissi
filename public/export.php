@@ -7,6 +7,7 @@
  */
 require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/report.php';
+require_once __DIR__ . '/../src/toukei.php';
 require_once __DIR__ . '/../src/repository.php';
 
 $user = require_login();
@@ -128,52 +129,38 @@ switch ($type) {
         }
         send_csv("各種業務量他総括_{$periodName}", $rows);
 
-    // 患者数統計表。画面のタブと同じ内容を 日付×項目 で出す
+    // 患者数統計表。画面のタブと同じ様式（src/toukei.php）を、画面と同じデータ（daily_table_data）で 日付×項目 に出す
     case 'toukei':
-        $sheet = $_GET['sheet'] ?? '2';
-        $codes = [
-            '2' => ['egd_nyuin','egd_gairai','egd_total','cf_nyuin','cf_gairai','cf_total',
-                    'naishikyo_other_nyuin','naishikyo_other_gairai','shin_echo_nyuin','shin_echo_gairai',
-                    'fuku_echo_nyuin','fuku_echo_gairai','ishi_echo_nyuin','ishi_echo_gairai',
-                    'ct_nyuin','ct_gairai','mri_nyuin','mri_gairai','cag_nyuin','cag_gairai',
-                    'mammo_nyuin','mammo_gairai','ippan_nyuin','ippan_gairai','cag_ope'],
-            '3' => ['kentai_nyuin','kentai_gairai','kentai_total','sas','eiyou_nyuin','eiyou_gairai',
-                    'eiyou_sum12','eiyou_other','eiyou_sum34','fukuyaku','chouzai_nyuin','chouzai_gairai',
-                    'pt_nyuin','pt_gairai','pt_total','ot_nyuin','ot_gairai','ot_total',
-                    'st_nyuin','st_gairai','st_total','qq_kensu','qq_kanja','qq_nyuin'],
-            '4' => ['tsusho','kaigo_houkan_over30','kaigo_houkan_under30','kaigo_houkai_over30',
-                    'kaigo_houkai_under30','kaigo_kyotaku','kaigo_houeiyou','kaigo_hourehab',
-                    'kaigo_houyaku','kaigo_shoukei','iryou_houkan','iryou_houshin','iryou_oushin',
-                    'iryou_houeiyou','iryou_hourehab_jin','iryou_hourehab_tani','iryou_houyaku','iryou_shoukei'],
-            '5' => ['touseki_touroku','touseki_shinki','touseki_masshou',
-                    'touseki_nyuin','touseki_gairai','touseki_total'],
-        ];
-        if (!isset($codes[$sheet])) {
+        $sheet = (string)($_GET['sheet'] ?? '2');
+        $spec  = toukei_spec($sheet);
+        if ($spec === null) {
             http_response_code(400);
             header('Content-Type: text/plain; charset=UTF-8');
             exit('シートの指定が不正です。');
         }
-        $items = all_items($to);
-        $head  = ['日', '曜'];
-        foreach ($codes[$sheet] as $c) {
-            $head[] = $items[$c]['item_name'] ?? $c;
+        $data = daily_table_data($from, $to, $spec);
+        $head = ['日', '曜'];
+        foreach ($data['cols'] as $c) {
+            $head[] = implode(' ', array_filter($c['path'], fn($x) => $x !== ''));
         }
         $rows[] = $head;
-        for ($d = $from; $d <= $to; $d = date('Y-m-d', strtotime("$d +1 day"))) {
-            $v   = daily_values($d);
+        $cell = fn($v, array $c, bool $avg = false) => $v === null ? ''
+            : (is_string($v) ? $v : round($v, $avg ? 2 : ($c['dec'] ?? 0)));
+        foreach ($data['rows'] as $d => $vals) {
             $row = [(int)substr($d, 8, 2), youbi($d)];
-            foreach ($codes[$sheet] as $c) {
-                $row[] = $v[$c] ?? '';
+            foreach ($data['cols'] as $i => $c) {
+                $row[] = $cell($vals[$i], $c);
             }
             $rows[] = $row;
         }
-        $tot = period_values($from, $to);
-        $row = ['月計', ''];
-        foreach ($codes[$sheet] as $c) {
-            $row[] = $tot[$c] ?? '';
+        foreach (['合計' => 'total', '平均' => 'avg'] as $label => $k) {
+            $row = [$label, ''];
+            foreach ($data['cols'] as $i => $c) {
+                $row[] = $cell($data[$k][$i], $c, $k === 'avg');
+            }
+            $rows[] = $row;
         }
-        $rows[] = $row;
-        send_csv("患者数統計表{$sheet}_{$month}", $rows);
+        send_csv('患者数統計表' . (toukei_titles()[$sheet] ?? $sheet) . "_{$month}", $rows);
 
     case 'byoin_houkoku':
         $v    = period_values($from, $to);

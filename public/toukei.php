@@ -1,42 +1,34 @@
 <?php
 /**
- * 患者数統計表（月報）①〜⑤。
+ * 患者数統計表（月間集計表）。紙の 患者数統計表 ①〜⑨ と同じ番号・同じ列の並び（様式は src/toukei.php）。
  *
- * 現行Excelの帳票層に相当する。ただし現行の `②③患者数統計表` は
- * 入力層の誤った列を参照しており、検体検査やエコー類が
- * 集計層（各種業務量他総括）と食い違っていた。
- * ここでは入力層から直接導出するので、その食い違いは起きない。
+ * 縦＝日、横＝項目。累計は月初から。下に合計・平均。日々入力された値から作るので、転記は要らない。
+ * ほかに 在宅①（在宅サービス登録の内訳）・在宅②（介護保険／医療保険の内訳・透析）・月報（外来数・営業活動）。
+ * 印刷は A4 横。
  */
 require_once __DIR__ . '/../src/auth.php';
-require_once __DIR__ . '/../src/report.php';
+require_once __DIR__ . '/../src/toukei.php';
 
 $user = require_login();   // ログインした人なら誰でも見られる（CSV出力は医事課・管理者のみ）
 
 // 既定は前日までの当月分。過去の月は1か月（src/report.php の month_period()）
 [$month, $from, $to, $noData] = month_period($_GET['month'] ?? null);
-$sheet = $_GET['sheet'] ?? '2';
-
-$sheets = [
-    '1' => '① 外来数・営業活動',
-    '2' => '② 特殊検査',
-    '3' => '③ 検査・指導・リハビリ・救急',
-    '4' => '④ 在宅（介護保険・医療保険）',
-    '5' => '⑤ 透析',
-];
+$sheets = toukei_titles();
+$sheet  = (string)($_GET['sheet'] ?? '2');
 if (!isset($sheets[$sheet])) {
     $sheet = '2';
 }
 
-page_header('患者数統計表　' . $month, $user);
+page_header('患者数統計表　' . $month, $user, false);
 ?>
+<style>@media print { @page { size: A4 landscape; margin: 8mm; } .app-header, .app-footer, .noprint { display: none !important; } main { padding: 0; } }</style>
 <form method="get" class="datebar noprint">
   <label>対象月 <input type="month" name="month" value="<?= h($month) ?>"></label>
   <input type="hidden" name="sheet" value="<?= h($sheet) ?>">
   <button type="submit">表示</button>
-  <?php if (is_ijika($user)): ?><a href="export.php?type=toukei&amp;sheet=<?= h($sheet) ?>&amp;month=<?= h($month) ?>">CSV出力</a><?php endif; ?>
+  <?php if (is_ijika($user) && $sheet !== 'getsuho'): ?><a href="export.php?type=toukei&amp;sheet=<?= h($sheet) ?>&amp;month=<?= h($month) ?>">CSV出力</a><?php endif; ?>
 </form>
 <?php if ($noData) { month_period_nodata($from); } ?>
-<p class="period-line"><strong><?= h(month_period_label($from, $to)) ?></strong></p>
 
 <nav class="tabs noprint">
   <?php foreach ($sheets as $k => $label): ?>
@@ -45,8 +37,17 @@ page_header('患者数統計表　' . $month, $user);
   <?php endforeach; ?>
 </nav>
 
+<div class="toukei-title">
+  <span class="toukei-month"><?= h(toukei_month_label($month)) ?></span>
+  <h1>患　者　数　統　計　表　<?= h($sheets[$sheet]) ?></h1>
+  <span class="toukei-period noprint"><?= h(month_period_label($from, $to)) ?></span>
+</div>
+<?php if (in_array($sheet, toukei_provisional(), true)): ?>
+  <p class="note noprint">この様式は、紙の様式が届くまでの仮です（旧Excelの同じ番号のシートの列から作っています）。</p>
+<?php endif; ?>
+
 <?php
-if ($sheet === '1') {
+if ($sheet === 'getsuho') {
     // ① は日別ではなく月報。保険種別ごとの延患者数と営業活動報告
     $v    = period_values($from, $to);
     $g    = fn(string $c) => $v[$c] ?? null;
@@ -97,87 +98,13 @@ if ($sheet === '1') {
     </p>
     <?php
 } else {
-    $specs = [
-      '2' => [
-        ['group' => 'EGD',            'cols' => cols_nyuin_gairai('egd')],
-        ['group' => 'CF（CS）',       'cols' => cols_nyuin_gairai('cf')],
-        ['group' => 'その他（BF等）', 'cols' => cols_nyuin_gairai('naishikyo_other', false)],
-        ['group' => '心エコー',       'cols' => cols_nyuin_gairai('shin_echo', false)],
-        ['group' => '胸・腹部エコー', 'cols' => cols_nyuin_gairai('fuku_echo', false)],
-        ['group' => '医師エコー',     'cols' => cols_nyuin_gairai('ishi_echo', false)],
-        ['group' => 'CT',             'cols' => cols_nyuin_gairai('ct', false)],
-        ['group' => 'MRI',            'cols' => cols_nyuin_gairai('mri', false)],
-        ['group' => '血管造影',       'cols' => cols_nyuin_gairai('cag', false)],
-        ['group' => 'マンモ',         'cols' => cols_nyuin_gairai('mammo', false)],
-        ['group' => '一般単純撮影',   'cols' => cols_nyuin_gairai('ippan', false)],
-        ['group' => '血管造影手術',   'cols' => [['label' => '件数', 'code' => 'cag_ope']]],
-      ],
-      '3' => [
-        ['group' => '検体検査',   'cols' => cols_nyuin_gairai('kentai')],
-        ['group' => 'SAS',        'cols' => [['label' => '件数', 'code' => 'sas']]],
-        ['group' => '栄養指導',   'cols' => [
-            ['label' => '①入院', 'code' => 'eiyou_nyuin'],
-            ['label' => '②外来', 'code' => 'eiyou_gairai'],
-            ['label' => '③①+②', 'code' => 'eiyou_sum12'],
-            ['label' => '④その他', 'code' => 'eiyou_other'],
-            ['label' => '⑤本部報告', 'code' => 'eiyou_sum34'],
-            ['label' => '累計', 'code' => 'eiyou_sum34', 'cum' => true],
-        ]],
-        ['group' => '服薬指導',   'cols' => cols_touji('fukuyaku')],
-        ['group' => '調剤（入院）', 'cols' => cols_touji('chouzai_nyuin')],
-        ['group' => '調剤（外来）', 'cols' => cols_touji('chouzai_gairai')],
-        ['group' => '理学療法',   'cols' => cols_nyuin_gairai('pt')],
-        ['group' => '作業療法',   'cols' => cols_nyuin_gairai('ot')],
-        ['group' => '言語療法',   'cols' => cols_nyuin_gairai('st')],
-        ['group' => '救急搬入',   'cols' => [
-            ['label' => '件数', 'code' => 'qq_kensu'],
-            ['label' => '累計', 'code' => 'qq_kensu', 'cum' => true],
-            ['label' => '患者数', 'code' => 'qq_kanja'],
-            ['label' => '累計', 'code' => 'qq_kanja', 'cum' => true],
-            ['label' => '入院数', 'code' => 'qq_nyuin'],
-            ['label' => '累計', 'code' => 'qq_nyuin', 'cum' => true],
-            ['label' => '入院率', 'code' => 'qq_nyuinritsu'],
-        ]],
-      ],
-      '4' => [
-        ['group' => '通所リハ（Ａ）', 'cols' => cols_touji('tsusho')],
-        ['group' => '介護保険（Ｂ）', 'cols' => [
-            ['label' => '訪看30分以上', 'code' => 'kaigo_houkan_over30'],
-            ['label' => '訪看30分以内', 'code' => 'kaigo_houkan_under30'],
-            ['label' => '訪介30分以上', 'code' => 'kaigo_houkai_over30'],
-            ['label' => '訪介30分以内', 'code' => 'kaigo_houkai_under30'],
-            ['label' => '居宅指導',     'code' => 'kaigo_kyotaku'],
-            ['label' => '訪問栄養',     'code' => 'kaigo_houeiyou'],
-            ['label' => '訪問リハ',     'code' => 'kaigo_hourehab'],
-            ['label' => '訪問薬剤',     'code' => 'kaigo_houyaku'],
-            ['label' => '小計',         'code' => 'kaigo_shoukei'],
-            ['label' => '累計',         'code' => 'kaigo_shoukei', 'cum' => true],
-        ]],
-        ['group' => '医療保険', 'cols' => [
-            ['label' => '訪問看護',   'code' => 'iryou_houkan'],
-            ['label' => '訪問診療',   'code' => 'iryou_houshin'],
-            ['label' => '往診',       'code' => 'iryou_oushin'],
-            ['label' => '訪問栄養',   'code' => 'iryou_houeiyou'],
-            ['label' => '訪リハ実人数', 'code' => 'iryou_hourehab_jin'],
-            ['label' => '訪リハ単位数', 'code' => 'iryou_hourehab_tani'],
-            ['label' => '訪問薬剤',   'code' => 'iryou_houyaku'],
-            ['label' => '小計',       'code' => 'iryou_shoukei'],
-            ['label' => '累計',       'code' => 'iryou_shoukei', 'cum' => true],
-        ]],
-      ],
-      '5' => [
-        ['group' => '透析登録人数', 'cols' => [
-            ['label' => '登録人数', 'code' => 'touseki_touroku'],
-            ['label' => '新規登録', 'code' => 'touseki_shinki'],
-            ['label' => '登録抹消', 'code' => 'touseki_masshou'],
-        ]],
-        ['group' => '透析件数', 'cols' => cols_nyuin_gairai('touseki')],
-      ],
-    ];
-    echo '<h2>' . h($sheets[$sheet]) . '</h2>';
-    render_daily_table($from, $to, $specs[$sheet]);
-    if ($sheet === '5') {
-        echo '<p class="note">透析登録人数は残高（ストック）のため、月計は最終日の値を表示します。</p>';
+    render_daily_table($from, $to, toukei_spec($sheet));
+    if ($sheet === '2') {
+        echo '<p class="note">平均在院日数は月初からその日までの値（総括と同じ式：延患者数合計 ÷ （（新入院＋転入＋退院＋転出）÷ 2））。入院率＝累計の入院数 ÷ 累計の患者数。'
+           . '登録人数・登録件数は残高なので、合計の行は月の最後の値です。</p>';
+    }
+    if ($sheet === 'z2') {
+        echo '<p class="note">透析登録人数は残高（ストック）のため、合計の行は月の最後の値を表示します。</p>';
     }
 }
 page_footer();

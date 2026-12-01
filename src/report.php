@@ -11,117 +11,189 @@ require_once __DIR__ . '/calc.php';
 require_once __DIR__ . '/view.php';
 
 /**
- * 日別クロス表を描く。
+ * 日別クロス表の列を、見出しの段ごとにたどれる形（1列ずつの並び）にする。
  *
- * $spec は次の形。
- *   [
- *     ['group' => 'CT', 'cols' => [
- *         ['label' => '入院', 'code' => 'ct_nyuin'],
- *         ['label' => '外来', 'code' => 'ct_gairai'],
- *         ['label' => '合計', 'code' => 'ct_total'],
- *         ['label' => '累計', 'code' => 'ct_total', 'cum' => true],   // 月初からの累計
- *     ]],
- *   ]
- *
- * @param string $from   月初
- * @param string $to     月末
- * @param array  $spec   列の仕様
- * @param int    $dec    小数の桁数
+ * $spec のグループは次のどちらか。
+ *   ['group' => 'CT', 'cols' => [列, 列, ...]]                         … 見出し2段（グループ／列）
+ *   ['group' => '入院', 'subs' => [['name' => '新入院', 'cols' => [...]], ...]]  … 見出し3段（グループ／小見出し／列）
+ * 列は次の形。
+ *   ['label' => '当日', 'code' => 'qq_kensu']                 その日の値
+ *   ['label' => '累計', 'code' => 'qq_kensu', 'cum' => true]  月初からの累計
+ *   ['label' => '',     'fn' => fn($day, $cum, $from, $date) => …, 'dec' => 1]  その日の値・月初からの累計・期間から計算（平均在院日数・入院率）
+ *   ['label' => '検査名', 'code' => '…', 'text' => true]      文字の項目
+ * label が空の列は、見出しを上の段とまとめる（紙の様式で「平均在院日数」が2段ぶんの高さになっているのと同じ）。
  */
-function render_daily_table(string $from, string $to, array $spec, int $dec = 0): void
+function daily_table_columns(array $spec): array
 {
-    // 日ごとの値と、月初からの累計をあらかじめ用意する。
-    // 累計は毎日 period_values を呼ぶと重いので、日次値を足しながら作る。
-    $daily = [];
-    $cum   = [];
-    $run   = [];
+    $out = [];
+    foreach ($spec as $g) {
+        if (isset($g['subs'])) {
+            foreach ($g['subs'] as $sub) {
+                foreach ($sub['cols'] as $c) {
+                    $out[] = $c + ['path' => [$g['group'], $sub['name'], $c['label']]];
+                }
+            }
+        } else {
+            foreach ($g['cols'] as $c) {
+                $out[] = $c + ['path' => [$g['group'], $c['label']]];
+            }
+        }
+    }
+    return $out;
+}
+
+/**
+ * 日別クロス表の中身（画面とCSVで同じものを使う）。
+ *
+ * @return array ['cols' => 列[], 'dates' => 日付[], 'rows' => [日付 => 値[]], 'total' => 値[], 'avg' => 値[]]
+ *               値は数値・文字・null。合計行：累計の列は空。平均行：合算できる数値の列だけ（合計÷日数）
+ */
+function daily_table_data(string $from, string $to, array $spec): array
+{
+    $cols  = daily_table_columns($spec);
+    $items = all_items($to);
+    $hasText = false;
+    foreach ($cols as $c) {
+        $hasText = $hasText || !empty($c['text']);
+    }
+
+    // 累計は毎日 period_values を呼ぶと重いので、日次値を足しながら作る
+    $rows = [];
+    $run  = [];
     $dates = [];
     for ($d = $from; $d <= $to; $d = date('Y-m-d', strtotime("$d +1 day"))) {
         $dates[] = $d;
-        $daily[$d] = daily_values($d);
-        foreach ($daily[$d] as $code => $v) {
+        $day = daily_values($d);
+        foreach ($day as $code => $v) {
             if ($v !== null) {
                 $run[$code] = ($run[$code] ?? 0) + $v;
             }
         }
-        $cum[$d] = $run;
+        $texts = $hasText ? daily_texts($d) : [];
+        $row = [];
+        foreach ($cols as $c) {
+            if (isset($c['fn'])) {
+                $row[] = ($c['fn'])($day, $run, $from, $d);
+            } elseif (!empty($c['text'])) {
+                $row[] = $texts[$c['code']] ?? null;
+            } elseif (!empty($c['cum'])) {
+                $row[] = $run[$c['code']] ?? null;
+            } else {
+                $row[] = $day[$c['code']] ?? null;
+            }
+        }
+        $rows[$d] = $row;
     }
-    $total = period_values($from, $to);
 
-    $colCount = 0;
+    $tot  = period_values($from, $to);
+    $days = period_days($from, $to);
+    $total = $avg = [];
+    foreach ($cols as $c) {
+        $stock = isset($c['code']) && ($items[$c['code']]['agg_type'] ?? 'sum') === 'last';
+        if (isset($c['fn'])) {
+            $total[] = ($c['fn'])($tot, $tot, $from, $to);    // 月の合計から計算（平均在院日数・入院率は月末の累計の値と同じ）
+            $avg[]   = null;
+        } elseif (!empty($c['text']) || !empty($c['cum'])) {
+            $total[] = null;
+            $avg[]   = null;
+        } else {
+            $t = $tot[$c['code']] ?? null;
+            $total[] = $t;                         // 登録人数などの残高は、月の最後の値
+            $avg[]   = ($t === null || $stock) ? null : $t / $days;
+        }
+    }
+    return ['cols' => $cols, 'dates' => $dates, 'rows' => $rows, 'total' => $total, 'avg' => $avg];
+}
+
+/** 割り算（分母が0・空なら空）。入院率は百分率で。 */
+function report_ratio(?float $a, ?float $b, float $scale = 1.0): ?float
+{
+    return ($a === null || $b === null || $b == 0) ? null : $a / $b * $scale;
+}
+
+/**
+ * 日別クロス表を描く（縦＝日、横＝項目。下に合計・平均）。見出しは $spec に小見出しがあれば3段、無ければ2段。
+ *
+ * @param int $dec 小数の桁数（列に dec があればそちらを使う）
+ */
+function render_daily_table(string $from, string $to, array $spec, int $dec = 0): void
+{
+    $data   = daily_table_data($from, $to, $spec);
+    $levels = 2;
     foreach ($spec as $g) {
-        $colCount += count($g['cols']);
+        if (isset($g['subs'])) {
+            $levels = 3;
+        }
+    }
+    $fmt = function ($v, array $c, bool $isAvg = false) use ($dec) {
+        if ($v === null) {
+            return '';
+        }
+        if (!empty($c['text'])) {
+            return h((string)$v);
+        }
+        return num($v, $isAvg ? max(1, $c['dec'] ?? $dec) : ($c['dec'] ?? $dec));
+    };
+
+    // 見出し。label が空の列（とその小見出し）は上の段とまとめる。長い見出しは紙と同じく「（」の前で改行する
+    $hd = fn(string $s) => str_replace('（', '<br>（', h($s));
+    $r1 = $r2 = $r3 = '';
+    foreach ($spec as $g) {
+        if (isset($g['subs'])) {
+            $n = 0;
+            foreach ($g['subs'] as $sub) {
+                $n += count($sub['cols']);
+                $single = count($sub['cols']) === 1 && $sub['cols'][0]['label'] === '';
+                $r2 .= '<th colspan="' . count($sub['cols']) . '"' . ($single ? ' rowspan="2"' : '') . '>' . $hd($sub['name']) . '</th>';
+                if (!$single) {
+                    foreach ($sub['cols'] as $c) {
+                        $r3 .= '<th>' . $hd($c['label']) . '</th>';
+                    }
+                }
+            }
+            $r1 .= '<th colspan="' . $n . '">' . $hd($g['group']) . '</th>';
+        } else {
+            $single = count($g['cols']) === 1 && $g['cols'][0]['label'] === '';
+            $r1 .= '<th colspan="' . count($g['cols']) . '"' . ($single ? ' rowspan="' . $levels . '"' : '') . '>' . $hd($g['group']) . '</th>';
+            if (!$single) {
+                foreach ($g['cols'] as $c) {
+                    $r2 .= '<th' . ($levels === 3 ? ' rowspan="2"' : '') . '>' . $hd($c['label']) . '</th>';
+                }
+            }
+        }
     }
     ?>
     <div class="board-scroll">
     <table class="report daily">
       <thead>
-        <tr>
-          <th rowspan="2">日</th><th rowspan="2">曜</th>
-          <?php foreach ($spec as $g): ?>
-            <th colspan="<?= count($g['cols']) ?>"><?= h($g['group']) ?></th>
-          <?php endforeach; ?>
-        </tr>
-        <tr>
-          <?php foreach ($spec as $g): foreach ($g['cols'] as $c): ?>
-            <th><?= h($c['label']) ?></th>
-          <?php endforeach; endforeach; ?>
-        </tr>
+        <tr><th rowspan="<?= $levels ?>">日</th><th rowspan="<?= $levels ?>">曜</th><?= $r1 ?></tr>
+        <tr><?= $r2 ?></tr>
+        <?php if ($levels === 3): ?><tr><?= $r3 ?></tr><?php endif; ?>
       </thead>
       <tbody>
-      <?php foreach ($dates as $d): ?>
+      <?php foreach ($data['rows'] as $d => $row): ?>
         <tr class="<?= in_array(youbi($d), ['土','日'], true) ? 'weekend' : '' ?>">
           <td class="n"><?= (int)substr($d, 8, 2) ?></td>
           <td><?= h(youbi($d)) ?></td>
-          <?php foreach ($spec as $g): foreach ($g['cols'] as $c):
-              $v = !empty($c['cum']) ? ($cum[$d][$c['code']] ?? null) : ($daily[$d][$c['code']] ?? null); ?>
-            <td class="n"><?= num($v, $dec) ?></td>
-          <?php endforeach; endforeach; ?>
+          <?php foreach ($data['cols'] as $i => $c): ?>
+            <td class="<?= empty($c['text']) ? 'n' : 't' ?>"><?= $fmt($row[$i], $c) ?></td>
+          <?php endforeach; ?>
         </tr>
       <?php endforeach; ?>
       </tbody>
       <tfoot>
         <tr class="total-row">
-          <th colspan="2">月計</th>
-          <?php foreach ($spec as $g): foreach ($g['cols'] as $c): ?>
-            <td class="n"><?= empty($c['cum']) ? num($total[$c['code']] ?? null, $dec) : '' ?></td>
-          <?php endforeach; endforeach; ?>
+          <th colspan="2">合計</th>
+          <?php foreach ($data['cols'] as $i => $c): ?><td class="n"><?= $fmt($data['total'][$i], $c) ?></td><?php endforeach; ?>
         </tr>
         <tr>
-          <th colspan="2">1日平均</th>
-          <?php $days = period_days($from, $to);
-          foreach ($spec as $g): foreach ($g['cols'] as $c):
-              $t = $total[$c['code']] ?? null; ?>
-            <td class="n"><?= empty($c['cum']) && $t !== null ? num($t / $days, 2) : '' ?></td>
-          <?php endforeach; endforeach; ?>
+          <th colspan="2">平均</th>
+          <?php foreach ($data['cols'] as $i => $c): ?><td class="n"><?= $fmt($data['avg'][$i], $c, true) ?></td><?php endforeach; ?>
         </tr>
       </tfoot>
     </table>
     </div>
     <?php
-}
-
-/** 入院・外来・合計・累計の4列をまとめて作る（よく出る形なので短縮する）。 */
-function cols_nyuin_gairai(string $base, bool $withCum = true): array
-{
-    $cols = [
-        ['label' => '入院', 'code' => $base . '_nyuin'],
-        ['label' => '外来', 'code' => $base . '_gairai'],
-        ['label' => '合計', 'code' => $base . '_total'],
-    ];
-    if ($withCum) {
-        $cols[] = ['label' => '累計', 'code' => $base . '_total', 'cum' => true];
-    }
-    return $cols;
-}
-
-/** 当日・累計の2列。 */
-function cols_touji(string $code): array
-{
-    return [
-        ['label' => '当日', 'code' => $code],
-        ['label' => '累計', 'code' => $code, 'cum' => true],
-    ];
 }
 
 /** 対象月の妥当性を確認して YYYY-MM を返す。 */

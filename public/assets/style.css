@@ -318,3 +318,18 @@ button.primary { background: #2c5578; color: #fff; border: 1px solid #234763; fo
   .manual { display: block; }
   .manual-toc { margin: 0 0 14px; }
 }
+
+/* ---- 患者数統計表（public/toukei.php）。紙の様式と同じ表題・見出し3段。印刷は A4 横 ---- */
+.toukei-title { position: relative; text-align: center; margin: 8px 0 4px; min-height: 28px; }
+.toukei-title h1 { margin: 0; font-size: 19px; }
+.toukei-month { position: absolute; left: 0; bottom: 2px; font-size: 14px; }
+.toukei-period { position: absolute; right: 0; bottom: 2px; font-size: 13px; color: #555; }
+.report.daily thead th { padding: 2px 3px; line-height: 1.25; word-break: keep-all; }
+.report.daily td.t { text-align: left; min-width: 60px; }
+@media print {
+  .toukei-title { margin-top: 0; }
+  .report.daily { font-size: 9px; width: 100%; }
+  .report.daily td.n, .report.daily td.t { min-width: 0; }
+  .report.daily th, .report.daily td { padding: 0 2px; }
+  .board-scroll { overflow: visible; }
+}
