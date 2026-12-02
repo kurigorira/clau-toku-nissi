@@ -328,8 +328,12 @@ button.primary { background: #2c5578; color: #fff; border: 1px solid #234763; fo
 .report.daily td.t { text-align: left; min-width: 60px; }
 @media print {
   .toukei-title { margin-top: 0; }
-  .report.daily { font-size: 9px; width: 100%; }
+  .report.daily, .report.daily thead th { font-size: 9px; }
+  .report.daily { width: 100%; }
   .report.daily td.n, .report.daily td.t { min-width: 0; }
   .report.daily th, .report.daily td { padding: 0 2px; }
   .board-scroll { overflow: visible; }
 }
+.toukei-sub { margin: 14px 0 4px; font-size: 15px; }
+.toukei-extra { margin: 4px 0; font-size: 13px; }
+.toukei-formula { margin: 0 0 2px; text-align: right; font-size: 13px; }

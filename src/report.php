@@ -21,6 +21,7 @@ require_once __DIR__ . '/view.php';
  *   ['label' => '累計', 'code' => 'qq_kensu', 'cum' => true]  月初からの累計
  *   ['label' => '',     'fn' => fn($day, $cum, $from, $date) => …, 'dec' => 1]  その日の値・月初からの累計・期間から計算（平均在院日数・入院率）
  *   ['label' => '検査名', 'code' => '…', 'text' => true]      文字の項目
+ *   'cumfn' => true（fn で累計を出す列。合計行は空）、'blank' => true（担当印などの空欄の列）
  * label が空の列は、見出しを上の段とまとめる（紙の様式で「平均在院日数」が2段ぶんの高さになっているのと同じ）。
  */
 function daily_table_columns(array $spec): array
@@ -90,9 +91,14 @@ function daily_table_data(string $from, string $to, array $spec): array
     $total = $avg = [];
     foreach ($cols as $c) {
         $stock = isset($c['code']) && ($items[$c['code']]['agg_type'] ?? 'sum') === 'last';
-        if (isset($c['fn'])) {
-            $total[] = ($c['fn'])($tot, $tot, $from, $to);    // 月の合計から計算（平均在院日数・入院率は月末の累計の値と同じ）
+        if (!empty($c['cumfn']) || !empty($c['blank'])) {
+            $total[] = null;                       // 累計を計算する列・空欄の列（担当印など）
             $avg[]   = null;
+        } elseif (isset($c['fn'])) {
+            // 月の合計から計算（平均在院日数・入院率は月末の累計の値と同じ。足し算の列は月の合計）
+            $t = ($c['fn'])($tot, $tot, $from, $to);
+            $total[] = $t;
+            $avg[]   = ($t === null || isset($c['dec'])) ? null : $t / $days;   // 率・日数（dec のある列）は平均しない
         } elseif (!empty($c['text']) || !empty($c['cum'])) {
             $total[] = null;
             $avg[]   = null;
@@ -114,9 +120,10 @@ function report_ratio(?float $a, ?float $b, float $scale = 1.0): ?float
 /**
  * 日別クロス表を描く（縦＝日、横＝項目。下に合計・平均）。見出しは $spec に小見出しがあれば3段、無ければ2段。
  *
- * @param int $dec 小数の桁数（列に dec があればそちらを使う）
+ * @param int  $dec    小数の桁数（列に dec があればそちらを使う）
+ * @param bool $avgRow 平均の行を出すか（平均在院日数統計の紙には無い）
  */
-function render_daily_table(string $from, string $to, array $spec, int $dec = 0): void
+function render_daily_table(string $from, string $to, array $spec, int $dec = 0, bool $avgRow = true): void
 {
     $data   = daily_table_data($from, $to, $spec);
     $levels = 2;
@@ -186,10 +193,12 @@ function render_daily_table(string $from, string $to, array $spec, int $dec = 0)
           <th colspan="2">合計</th>
           <?php foreach ($data['cols'] as $i => $c): ?><td class="n"><?= $fmt($data['total'][$i], $c) ?></td><?php endforeach; ?>
         </tr>
+        <?php if ($avgRow): ?>
         <tr>
           <th colspan="2">平均</th>
           <?php foreach ($data['cols'] as $i => $c): ?><td class="n"><?= $fmt($data['avg'][$i], $c, true) ?></td><?php endforeach; ?>
         </tr>
+        <?php endif; ?>
       </tfoot>
     </table>
     </div>

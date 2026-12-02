@@ -3,7 +3,7 @@
  * 患者数統計表（月間集計表）。紙の 患者数統計表 ①〜⑨ と同じ番号・同じ列の並び（様式は src/toukei.php）。
  *
  * 縦＝日、横＝項目。累計は月初から。下に合計・平均。日々入力された値から作るので、転記は要らない。
- * ほかに 在宅①（在宅サービス登録の内訳）・在宅②（介護保険／医療保険の内訳・透析）・月報（外来数・営業活動）。
+ * ほかに 在宅（下に曜日別の合計・平均）・営業活動報告・在宅登録・透析・月報（外来数・営業活動）。
  * 印刷は A4 横。
  */
 require_once __DIR__ . '/../src/auth.php';
@@ -39,7 +39,7 @@ page_header('患者数統計表　' . $month, $user, false);
 
 <div class="toukei-title">
   <span class="toukei-month"><?= h(toukei_month_label($month)) ?></span>
-  <h1>患　者　数　統　計　表　<?= h($sheets[$sheet]) ?></h1>
+  <h1><?= ctype_digit($sheet) ? '患　者　数　統　計　表　' . h($sheets[$sheet]) : h($sheets[$sheet]) ?></h1>
   <span class="toukei-period noprint"><?= h(month_period_label($from, $to)) ?></span>
 </div>
 <?php if (in_array($sheet, toukei_provisional(), true)): ?>
@@ -98,13 +98,22 @@ if ($sheet === 'getsuho') {
     </p>
     <?php
 } else {
-    render_daily_table($from, $to, toukei_spec($sheet));
+    if ($sheet === '7') {
+        echo '<p class="toukei-formula">紹介率 ＝（C＋D）÷（A−B）× 100（月初からの累計）</p>';
+    }
+    render_daily_table($from, $to, toukei_spec($sheet), 0, $sheet !== 'eigyou');   // 営業活動報告の紙は合計の行だけ
+    if ($sheet === 'zaitaku') {
+        render_toukei_weekday($from, $to);
+    }
+    if ($sheet === 'eigyou') {
+        render_toukei_eigyou_extra($from, $to);
+    }
     if ($sheet === '2') {
         echo '<p class="note">平均在院日数は月初からその日までの値（総括と同じ式：延患者数合計 ÷ （（新入院＋転入＋退院＋転出）÷ 2））。入院率＝累計の入院数 ÷ 累計の患者数。'
            . '登録人数・登録件数は残高なので、合計の行は月の最後の値です。</p>';
     }
-    if ($sheet === 'z2') {
-        echo '<p class="note">透析登録人数は残高（ストック）のため、合計の行は月の最後の値を表示します。</p>';
+    if ($sheet === 'z1') {
+        echo '<p class="note">登録数・登録人数は残高（ストック）のため、合計の行は月の最後の値を表示します。</p>';
     }
 }
 page_footer();

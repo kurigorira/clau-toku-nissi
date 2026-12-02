@@ -189,6 +189,8 @@ kouza_innai,健康講座 院内,renkei,kouza,健康講座,input,,int,件,2300,0,
 kouza_ingai,健康講座 院外,renkei,kouza,健康講座,input,,int,件,2310,0,0,20,,,,sum
 kouza_ninzu,健康講座 人数,renkei,kouza,健康講座,input,,int,人,2320,0,0,500,,,病院日誌には出さない,sum
 kouza_tantou,健康講座 担当,renkei,kouza,健康講座,input,,text,,2330,0,,,,,病院日誌には出さない,sum
+kouza_theme,健康講座 テーマ,renkei,kouza,健康講座,input,,text,,2340,0,,,,営業活動報告,営業活動報告の健康講座の一覧（2026-12〜）,sum
+kouza_basho,健康講座 場所,renkei,kouza,健康講座,input,,text,,2350,0,,,,営業活動報告,営業活動報告の健康講座の一覧（2026-12〜）,sum
 zaitaku_ninzu,在宅登録人数,zaitaku,zaitaku_reg,在宅登録,input,,int,人,2100,1,0,500,z1,在宅①!C,,last
 zaitaku_shinki,在宅登録 新規人数,zaitaku,zaitaku_reg,在宅登録,input,,int,人,2110,0,0,100,z2,在宅①!D,,sum
 zaitaku_masshou,在宅登録 抹消人数,zaitaku,zaitaku_reg,在宅登録,input,,int,人,2120,0,0,100,,在宅①!E,,sum

@@ -1,6 +1,6 @@
 -- 自動生成ファイル。直接編集しないこと。
 -- db/master/*.csv を編集し、php db/tools/build_seed.php で再生成する。
--- 生成日時: 2026-12-01 07:28:46
+-- 生成日時: 2026-12-02 09:07:35
 
 DELETE FROM m_item;
 DELETE FROM m_config WHERE config_key NOT LIKE 'emr_dept:%' AND config_key NOT LIKE 'emr_role:%';
@@ -217,6 +217,8 @@ INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('kouza_ingai','健康講座 院外','renkei','kouza','健康講座','input',NULL,'int','sum','件',2310,0,0,20,'2000-01-01',NULL,NULL,NULL,'');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('kouza_ninzu','健康講座 人数','renkei','kouza','健康講座','input',NULL,'int','sum','人',2320,0,0,500,'2000-01-01',NULL,NULL,NULL,'病院日誌には出さない');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('kouza_tantou','健康講座 担当','renkei','kouza','健康講座','input',NULL,'text','sum','',2330,0,NULL,NULL,'2000-01-01',NULL,NULL,NULL,'病院日誌には出さない');
+INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('kouza_theme','健康講座 テーマ','renkei','kouza','健康講座','input',NULL,'text','sum','',2340,0,NULL,NULL,'2000-01-01',NULL,NULL,'営業活動報告','営業活動報告の健康講座の一覧（2026-12〜）');
+INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('kouza_basho','健康講座 場所','renkei','kouza','健康講座','input',NULL,'text','sum','',2350,0,NULL,NULL,'2000-01-01',NULL,NULL,'営業活動報告','営業活動報告の健康講座の一覧（2026-12〜）');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('zaitaku_ninzu','在宅登録人数','zaitaku','zaitaku_reg','在宅登録','input',NULL,'int','last','人',2100,1,0,500,'2000-01-01',NULL,'z1','在宅①!C','');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('zaitaku_shinki','在宅登録 新規人数','zaitaku','zaitaku_reg','在宅登録','input',NULL,'int','sum','人',2110,0,0,100,'2000-01-01',NULL,'z2','在宅①!D','');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('zaitaku_masshou','在宅登録 抹消人数','zaitaku','zaitaku_reg','在宅登録','input',NULL,'int','sum','人',2120,0,0,100,'2000-01-01',NULL,NULL,'在宅①!E','');
