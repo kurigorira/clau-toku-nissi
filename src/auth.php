@@ -294,7 +294,8 @@ function can_edit_dept(array $user, string $deptId): bool
     // 医事課・事務課は 2026-10 に当直へ統合した（職員の入力する画面は当直）。残っていた ijika は念のため当直と同じに扱う
     return is_ijika($user)
         || $user['dept_id'] === $deptId
-        || ($deptId === 'naishikyo' && gairai_staff($user))
+        // 内視鏡室・手術室は、外来の職員と手術室の職員も入力する（2026-12〜。入力担当の案）
+        || (in_array($deptId, ['naishikyo', 'ope'], true) && (gairai_staff($user) || ope_staff($user)))
         || ($deptId === 'toutyoku' && ($user['dept_id'] === 'ijika' || $user['role'] === 'toutyoku'
                                       || toutyoku_emr_dept((string)($user['emr_dept'] ?? ''))));
 }
@@ -328,6 +329,16 @@ function gairai_staff(array $user): bool
     }
     $n = preg_replace('/\s+/u', '', mb_convert_kana((string)($user['emr_dept'] ?? ''), 'asKV', 'UTF-8'));
     return $n !== '' && mb_strpos($n, '外来') !== false;
+}
+
+/** 手術室の職員か（入力する画面が手術室、または電子カルテの部署名に「手術」）。内視鏡室・手術室を入力する。 */
+function ope_staff(array $user): bool
+{
+    if ($user['dept_id'] === 'ope') {
+        return true;
+    }
+    $n = preg_replace('/\s+/u', '', mb_convert_kana((string)($user['emr_dept'] ?? ''), 'asKV', 'UTF-8'));
+    return $n !== '' && mb_strpos($n, '手術') !== false;
 }
 
 /** 当直者か（当直・外来の日報転記・病棟・救急を入力する人）。 */

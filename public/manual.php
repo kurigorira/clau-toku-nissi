@@ -25,7 +25,8 @@ if (!isset($list[$key])) {
 }
 
 if (!empty($_GET['print']) || !empty($_GET['pdf'])) {
-    $html = (string)manual_print_html($key);
+    // PDF はサーバのブラウザが一時フォルダのHTMLから作るので、画像を公開フォルダから読めるようにする
+    $html = (string)manual_print_html($key, !empty($_GET['pdf']) ? pdf_file_url(__DIR__) . '/' : '');
     if (!empty($_GET['print'])) {
         echo $html;
         exit;

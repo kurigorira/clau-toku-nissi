@@ -24,7 +24,7 @@ foreach (glob($out . '/*.pdf') ?: [] as $old) {
 }
 $ng = 0;
 foreach (array_keys(manual_list()) as $key) {
-    $r    = html_to_pdf((string)manual_print_html($key), 60);
+    $r    = html_to_pdf((string)manual_print_html($key, pdf_file_url(dirname(__DIR__) . '/public') . '/'), 60);
     $file = $out . '/' . manual_file_name($key);
     if ($r['pdf'] === null) {
         fwrite(STDERR, "  作れませんでした {$key}：{$r['error']}\n");

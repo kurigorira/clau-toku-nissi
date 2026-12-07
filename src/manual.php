@@ -29,6 +29,7 @@ function manual_dept_ids(): array
 function manual_list(): array
 {
     $list = [
+        'hajime'   => '入力のしかた（図解）',
         'zenin'    => '全職員共通（開き方・画面の見方・入力のしかた）',
         'toutyoku' => '当直者（日報転記・病棟・救急・当直）',
     ];
@@ -44,7 +45,7 @@ function manual_list(): array
 /** ログインした人に関係するマニュアル（最初に開くもの・目次で印を付けるもの）。 */
 function manual_for_user(array $user): array
 {
-    $keys = ['zenin'];
+    $keys = ['hajime', 'zenin'];
     $own  = $user['dept_id'] ?? '';
     if (in_array($own, manual_dept_ids(), true)) {
         $keys[] = 'dept:' . $own;
@@ -55,8 +56,10 @@ function manual_for_user(array $user): array
     if (can_edit_dept($plain, 'toutyoku')) {
         $keys[] = 'toutyoku';
     }
-    if (can_edit_dept($plain, 'naishikyo') && $own !== 'naishikyo') {
-        $keys[] = 'dept:naishikyo';      // 外来の職員
+    foreach (['naishikyo', 'ope'] as $x) {          // 外来・手術室の職員は内視鏡室・手術室も
+        if (can_edit_dept($plain, $x) && $own !== $x) {
+            $keys[] = 'dept:' . $x;
+        }
     }
     if (in_array($real, ['ijika', 'admin'], true)) {
         $keys[] = 'ijika';
@@ -145,6 +148,8 @@ function manual_body(string $key): ?string
         return in_array($id, manual_dept_ids(), true) ? manual_dept($id, $depts[$id]) : null;
     }
     switch ($key) {
+        case 'hajime':
+            return manual_hajime();
         case 'zenin':
             return manual_zenin();
         case 'toutyoku':
@@ -155,6 +160,55 @@ function manual_body(string $key): ?string
             return manual_admin();
     }
     return null;
+}
+
+/* ------------------------------------------------------------------ 入力のしかた（図解） */
+
+/**
+ * 画面写真に赤枠と番号を付けた図解（紙で配る1枚もの）。写真は public/assets/manual/（tools/manual_shots.js・manual_annotate.py で撮り直す）。
+ * 入力担当の表は、当直者の4画面・内視鏡室と手術室・それ以外（部署マスタの順）で作る。
+ */
+function manual_hajime(): string
+{
+    $img = fn(string $f, string $alt) => '<p class="manual-shot"><img src="' . h(asset_url('assets/manual/' . $f)) . '" alt="' . h($alt) . '"></p>';
+    $n   = fn(string $x) => '<span class="step-no">' . $x . '</span>';
+    $others = [];
+    foreach (manual_dept_ids() as $id) {
+        if (!in_array($id, ['naishikyo', 'ope'], true)) {
+            $others[] = all_depts()[$id]['dept_name'];
+        }
+    }
+    $others = h(implode('・', $others));
+    $board  = $img('board.png', '入力状況の画面');
+    $entry  = $img('entry.png', '入力画面');
+
+    return <<<HTML
+<h2>1. 入力状況の画面から、入力する画面を開く</h2>
+{$board}
+<ol class="manual-steps">
+  <li>{$n('1')}画面の上の「<b>入力状況</b>」を押します（電子カルテから開いたときは、最初にこの画面が出ます）。</li>
+  <li>{$n('2')}「<b>表示日</b>」を入力する日にして「表示」を押します（開いたときは前日になっています）。</li>
+  <li>{$n('3')}入力する<b>部署名</b>を押します。または、下の表で<b>部署の行とその日の列が交わるマス</b>を押します（例：救急）。</li>
+</ol>
+
+<h2>2. 数字を入れて提出する</h2>
+{$entry}
+<ol class="manual-steps" start="4">
+  <li>{$n('4')}<b>日付</b>が入力する日か確かめます（違うときは日付を変えて「表示」）。</li>
+  <li>{$n('5')}<b>数字を入れます</b>。0件の項目は <b>0</b> を入れます（空欄は「未入力」の扱い。※は必ず入れる項目）。</li>
+  <li>{$n('6')}途中でやめるときは「<b>一時保存</b>」、入れ終わったら「<b>提出する</b>」を押します。</li>
+</ol>
+<p class="note">提出すると、入力状況の表のマスが緑になります。医事課が確定するまでは、同じ手順で開いて直せます（直したら、もう一度「提出する」）。</p>
+
+<h2>3. 入力担当</h2>
+<table class="manual-table">
+  <tr><th>入力画面</th><th>入力する人</th></tr>
+  <tr><td>外来（日報転記）・病棟・救急・当直</td><td><b>当直者</b>（総務課・医事課・事務部の職員、当直の職員）</td></tr>
+  <tr><td>内視鏡室・手術室</td><td><b>外来・手術室の職員</b>（内視鏡室は内視鏡室の職員も）</td></tr>
+  <tr><td>{$others}</td><td>それぞれの<b>部署の職員</b>（その部署の業務量をそのまま入力）</td></tr>
+</table>
+<p class="note">医事課・管理者は、パスワードを確かめたあと、すべての画面に入力・訂正できます。くわしくは「全職員共通」と各部署のマニュアルを見てください。</p>
+HTML;
 }
 
 /* ------------------------------------------------------------------ 全職員共通 */
@@ -169,7 +223,9 @@ function manual_zenin(): string
         if (in_array($id, TOUTYOKU_DEPTS, true)) {
             $who = '当直者（総務課・医事課・事務部の職員、当直の職員、役割が当直者の人）';
         } elseif ($id === 'naishikyo') {
-            $who = '内視鏡室の職員・外来の職員';
+            $who = '内視鏡室の職員・外来の職員・手術室の職員';
+        } elseif ($id === 'ope') {
+            $who = '手術室の職員・外来の職員';
         } else {
             $who = $d['dept_name'] . 'の職員';
         }
@@ -215,7 +271,7 @@ Excelに転記したり、電話で入力を確認したりする作業はなく
   <tr><td><span class="badge st-confirmed">医事課確定</span></td><td>医事課が確定した。部署はもう直せない</td></tr>
 </table>
 <p>上の「表示日」は、開いたときは前日です。その下の「○月○日の未提出」には、表示日の分でまだ提出されていない部署と、空いている項目の名前が出ます。表は表示日までの14日分です。ほかの日を見るときは、表示日を変えて「表示」を押します。
-部署名の横の「当直者が記載」は当直者が入力する画面、「外来も記載」は外来の職員も入力できる画面です。</p>
+部署名の横の「当直者が記載」は当直者が入力する画面、「外来・手術室も記載」は外来・手術室の職員も入力できる画面です。</p>
 
 <h2>5. 入力のしかた（入力する部署の人）</h2>
 <ol>
@@ -324,7 +380,7 @@ HTML;
 function manual_dept(string $id, array $d): string
 {
     $name  = h($d['dept_name']);
-    $who   = $id === 'naishikyo' ? '内視鏡室の職員と<b>外来の職員</b>' : "{$name}の職員";
+    $who   = ['naishikyo' => '内視鏡室の職員と、<b>外来・手術室の職員</b>', 'ope' => '手術室の職員と、<b>外来の職員</b>'][$id] ?? "{$name}の職員";
     $extra = '';
     switch ($id) {
         case 'renkei':
@@ -335,7 +391,10 @@ function manual_dept(string $id, array $d): string
             $extra = '<p>癌新登録数は、2026年11月から診療情報管理室が入力します（それまでは検査科の画面でした）。</p>';
             break;
         case 'naishikyo':
-            $extra = '<p>内視鏡室が休みの日など、外来の職員も入力できます。どちらが入れても、入力した人と時刻が残ります。</p>';
+            $extra = '<p>外来・手術室の職員も入力できます。誰が入れても、入力した人と時刻が残ります。</p>';
+            break;
+        case 'ope':
+            $extra = '<p>外来の職員も入力できます（内視鏡室の入力も、外来・手術室の職員が行います）。誰が入れても、入力した人と時刻が残ります。</p>';
             break;
     }
     $step = manual_entry_steps($id);
@@ -476,6 +535,11 @@ function manual_css(): string
 .manual-items tbody th { background: #f6f8fb; font-weight: normal; white-space: nowrap; }
 .manual-body td.c { text-align: center; }
 .manual-body .note { color: #555; font-size: 13px; }
+.manual-shot { margin: 6px 0 8px; }
+.manual-shot img { max-width: 100%; height: auto; border: 1px solid #b8c4d4; }
+.manual-steps { list-style: none; padding-left: 0; }
+.manual-steps li { margin: 4px 0; }
+.step-no { display: inline-block; width: 1.6em; height: 1.6em; line-height: 1.6em; margin-right: 6px; border-radius: 50%; background: #cc0000; color: #fff; text-align: center; font-weight: bold; }
 .from-nippo { display: inline-block; padding: 0 4px; font-size: 11px; color: #2c4a6b; background: #dde7f2; border-radius: 3px; }
 .badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 12px; }
 .st-none { background: #f2a6a6; } .st-partial { background: #f6dd8e; } .st-submitted { background: #a8d8a8; } .st-confirmed { background: #5aa45a; }
@@ -483,7 +547,7 @@ CSS;
 }
 
 /** 印刷用（PDFの元）のHTML。ヘッダ・メニューは出さない。 */
-function manual_print_html(string $key): ?string
+function manual_print_html(string $key, string $base = ''): ?string
 {
     $body = manual_body($key);
     if ($body === null) {
@@ -492,7 +556,9 @@ function manual_print_html(string $key): ?string
     $title = manual_list()[$key];
     $css   = manual_css();
     $ver   = defined('APP_VERSION') ? APP_VERSION : '';
-    return '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>' . h('マニュアル　' . $title) . '</title><style>'
+    // 画像（入力のしかたの画面写真）を、PDFを作るときは公開フォルダから読む（$base は file:///…/public/）
+    return '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">' . ($base !== '' ? '<base href="' . h($base) . '">' : '')
+        . '<title>' . h('マニュアル　' . $title) . '</title><style>'
         . '@page { size: A4 portrait; margin: 14mm 13mm 16mm; }'
         . 'body { margin: 0; font-family: "Yu Gothic", "Meiryo", "IPAPGothic", "IPAGothic", sans-serif; font-size: 14px; color: #111; background: #fff; }'
         . '.manual-head { border-bottom: 2px solid #1f4e79; padding-bottom: 6px; margin-bottom: 6px; }'
