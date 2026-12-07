@@ -84,14 +84,6 @@ function manual_default(array $user): string
     return in_array('toutyoku', $keys, true) ? 'toutyoku' : 'zenin';
 }
 
-/** 締切の文。当直は翌朝。 */
-function manual_deadline(string $deptId): string
-{
-    $d = all_depts()[$deptId] ?? null;
-    $t = substr((string)($d['deadline_time'] ?? '18:00'), 0, 5);
-    return $t < '12:00' ? "翌朝 {$t} まで" : "その日の {$t} まで";
-}
-
 /** 部署の入力項目を、画面の枠（グループ）ごとに表にする。$skip に入れた項目コードは出さない。 */
 function manual_items_table(string $deptId, array $skip = []): string
 {
@@ -181,7 +173,7 @@ function manual_zenin(): string
         } else {
             $who = $d['dept_name'] . 'の職員';
         }
-        $rows .= '<tr><td>' . h($id === 'gairai' ? '外来（日報転記）' : $d['dept_name']) . '</td><td>' . h($who) . '</td><td>' . h(manual_deadline($id)) . '</td></tr>';
+        $rows .= '<tr><td>' . h($id === 'gairai' ? '外来（日報転記）' : $d['dept_name']) . '</td><td>' . h($who) . '</td></tr>';
     }
 
     return <<<HTML
@@ -239,7 +231,7 @@ Excelに転記したり、電話で入力を確認したりする作業はなく
 
 <h2>6. どの画面に誰が入力するか</h2>
 <table class="manual-table">
-  <tr><th>入力画面</th><th>入力する人</th><th>締切</th></tr>
+  <tr><th>入力画面</th><th>入力する人</th></tr>
   {$rows}
 </table>
 <p class="note">医事課・管理者は、パスワードを確かめたあと、すべての画面に入力・訂正できます。
@@ -279,13 +271,11 @@ function manual_toutyoku(): string
     $byoto   = manual_items_table('byoto');
     $kyukyu  = manual_items_table('kyukyu');
     $tou     = manual_items_table('toutyoku');
-    $dl      = h(manual_deadline('toutyoku'));
 
     return <<<HTML
 <h2>1. 当直者とは</h2>
 <p>総務課・医事課・事務部の職員（医師事務作業補助・秘書を除く）、当直の職員、役割が「当直者」の職員です。
-当直者は、<b>外来（日報転記）・病棟・救急・当直</b> の4つの画面に入力します。入力状況ボードでは、部署名の横に「当直者が記載」と出ています。
-締切は <b>{$dl}</b> です。</p>
+当直者は、<b>外来（日報転記）・病棟・救急・当直</b> の4つの画面に入力します。入力状況ボードでは、部署名の横に「当直者が記載」と出ています。</p>
 
 <h2>2. 毎日の流れ</h2>
 <ol>
@@ -348,13 +338,12 @@ function manual_dept(string $id, array $d): string
             $extra = '<p>内視鏡室が休みの日など、外来の職員も入力できます。どちらが入れても、入力した人と時刻が残ります。</p>';
             break;
     }
-    $dl   = h(manual_deadline($id));
     $step = manual_entry_steps($id);
     $tbl  = manual_items_table($id);
 
     return <<<HTML
-<h2>1. 入力する人・締切</h2>
-<p>入力するのは {$who} です（医事課・管理者も入力・訂正できます）。締切は <b>{$dl}</b> です。
+<h2>1. 入力する人</h2>
+<p>入力するのは {$who} です（医事課・管理者も入力・訂正できます）。
 職員の登録で「入力する画面」が{$name}になっている人が入力できます。入力できないときは管理者へ連絡してください。</p>
 {$extra}
 <h2>2. 入力のしかた</h2>
@@ -379,7 +368,6 @@ function manual_ijika(): string
 <ol>
   <li>入力状況ボードを開く（表示日は前日）。「○月○日の未提出」で、前日の分を出していない部署と、空いている項目を見る。</li>
   <li>赤（未入力）・黄（途中・欠測あり）の部署に連絡する。部署名を押すと、その部署の画面が開いて中身を確かめられます。</li>
-  <li>当直者が入れる4画面（外来・病棟・救急・当直）の締切は翌朝9時、ほかの部署はその日の18時です。</li>
 </ol>
 
 <h2>3. 確定・確定を外す</h2>

@@ -89,10 +89,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'save_dept') {
-        foreach ($_POST['d'] ?? [] as $id => $d) {
-            $time = preg_match('/^\d{2}:\d{2}$/', (string)($d['deadline_time'] ?? '')) ? $d['deadline_time'] : '18:00';
-            db_exec('UPDATE m_dept SET deadline_time = ?, is_active = ? WHERE dept_id = ?',
-                    [$time, empty($d['is_active']) ? 0 : 1, $id]);
+        // 入力期限は使わない（2026-12〜。各部署の入力期限は書かない）。有効だけ保存する。
+        // チェックを外した部署は送られてこないので、表に出した部署（d[部署ID][shown]）ごとに有効・無効を決める
+        foreach (is_array($_POST['d'] ?? null) ? $_POST['d'] : [] as $id => $d) {
+            if (is_array($d) && !empty($d['shown'])) {
+                db_exec('UPDATE m_dept SET is_active = ? WHERE dept_id = ?', [empty($d['is_active']) ? 0 : 1, (string)$id]);
+            }
         }
         $messages[] = ['部署マスタを更新しました。', 'ok'];
     }
@@ -244,13 +246,13 @@ foreach ($messages as [$m, $k]) { flash($m, $k); }
 
 <?php elseif ($tab === 'dept'): ?>
   <p class="note">
-    全部署・毎日が入力の対象です（休みの日は 0 を入れて提出します）。入力期限は時:分で指定します。
+    全部署・毎日が入力の対象です（休みの日は 0 を入れて提出します）。
   </p>
   <form method="post">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="save_dept">
     <table class="report">
-      <tr><th>部署ID</th><th>部署名</th><th>入力期限</th><th>有効</th><th>項目数</th></tr>
+      <tr><th>部署ID</th><th>部署名</th><th>有効</th><th>項目数</th></tr>
       <?php
       $counts = [];
       foreach (db_all("SELECT dept_id, COUNT(*) c FROM m_item WHERE calc_type = 'input' GROUP BY dept_id") as $r) {
@@ -260,8 +262,8 @@ foreach ($messages as [$m, $k]) { flash($m, $k); }
         <tr>
           <td><code><?= h($id) ?></code></td>
           <th><?= h($d['dept_name']) ?></th>
-          <td><input type="text" name="d[<?= h($id) ?>][deadline_time]" size="5" value="<?= h($d['deadline_time']) ?>"></td>
-          <td><input type="checkbox" name="d[<?= h($id) ?>][is_active]" value="1" <?= $d['is_active'] ? 'checked' : '' ?>></td>
+          <td><input type="hidden" name="d[<?= h($id) ?>][shown]" value="1">
+            <input type="checkbox" name="d[<?= h($id) ?>][is_active]" value="1" <?= $d['is_active'] ? 'checked' : '' ?>></td>
           <td class="n"><?= (int)($counts[$id] ?? 0) ?></td>
         </tr>
       <?php endforeach; ?>
