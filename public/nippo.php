@@ -21,7 +21,7 @@ $user = require_login();
 if (!can_edit_dept($user, 'gairai')) {
     http_response_code(403);
     page_header('権限がありません', $user);
-    flash('日報の転記は当直者・医事課・管理者が行います。', 'error');
+    flash('日報の転記は当直者・外来・手術室の職員・医事課・管理者が行います。', 'error');
     page_footer();
     exit;
 }

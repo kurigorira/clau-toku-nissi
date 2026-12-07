@@ -53,8 +53,8 @@ function manual_for_user(array $user): array
     // 医事課・管理者の権限を除いた、その人ふだんの入力権限で判定する
     $real  = $user['role_real'] ?? $user['role'];
     $plain = ['role' => $real === 'toutyoku' ? 'toutyoku' : 'entry'] + $user;
-    if (can_edit_dept($plain, 'toutyoku')) {
-        $keys[] = 'toutyoku';
+    if (can_edit_dept($plain, 'toutyoku') || can_edit_dept($plain, 'gairai')) {
+        $keys[] = 'toutyoku';      // 外来・手術室の職員も、日報転記の手順（当直者のマニュアル3章）
     }
     foreach (['naishikyo', 'ope'] as $x) {          // 外来・手術室の職員は内視鏡室・手術室の両方
         if (can_edit_dept($plain, $x) && $own !== $x) {
@@ -203,7 +203,8 @@ function manual_hajime(): string
 <h2>3. 入力担当</h2>
 <table class="manual-table">
   <tr><th>入力画面</th><th>入力する人</th></tr>
-  <tr><td>外来（日報転記）・病棟・救急・当直</td><td><b>当直者</b>（総務課・医事課・事務部の職員、当直の職員）</td></tr>
+  <tr><td>病棟・救急・当直</td><td><b>当直者</b>（総務課・医事課・事務部の職員、当直の職員）</td></tr>
+  <tr><td>外来（日報転記）</td><td><b>当直者</b>と<b>外来・手術室</b></td></tr>
   <tr><td>内視鏡室・手術室</td><td><b>外来・手術室</b>（外来・内視鏡室・手術室の職員）</td></tr>
   <tr><td>{$others}</td><td>それぞれの<b>部署の職員</b>（その部署の業務量をそのまま入力）</td></tr>
 </table>
@@ -220,7 +221,9 @@ function manual_zenin(): string
         if ($id === DEPT_VIEW_ONLY) {
             continue;
         }
-        if (in_array($id, TOUTYOKU_DEPTS, true)) {
+        if ($id === 'gairai') {
+            $who = '当直者と、外来・手術室（外来・内視鏡室・手術室の職員）';
+        } elseif (in_array($id, TOUTYOKU_DEPTS, true)) {
             $who = '当直者（総務課・医事課・事務部の職員、当直の職員、役割が当直者の人）';
         } elseif ($id === 'naishikyo') {
             $who = '外来・手術室（外来・内視鏡室・手術室の職員）';
@@ -344,6 +347,7 @@ function manual_toutyoku(): string
 開いたときの日付は前日です。夜中に前の日の分を入れるときは、日付を確かめてください。</p>
 
 <h2>3. 外来（日報転記）</h2>
+<p class="note">外来（日報転記）は、外来・手術室（外来・内視鏡室・手術室の職員）も入力できます。どちらが入れても、入力した人と時刻が残ります。</p>
 <p>電子カルテから毎日出る紙「外来患者数（科別）日報」「入院患者数日報」を、<b>紙と同じ並び</b>で打ち込む画面です。</p>
 <ol>
   <li>日付を確かめる（開いたときは前日）。</li>
