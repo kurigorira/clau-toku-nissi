@@ -108,7 +108,7 @@ foreach ($messages as [$m, $k]) {
     <tr>
       <th class="dept-col"><a href="entry.php?dept=<?= h($id) ?>&amp;hizuke=<?= h($focus) ?>"><?= h($dept['dept_name']) ?></a>
         <?php if (in_array($id, TOUTYOKU_DEPTS, true)): ?><span class="by-toutyoku">当直者が記載</span><?php endif; ?>
-        <?php if (in_array($id, ['naishikyo', 'ope'], true)): ?><span class="by-toutyoku">外来・手術室も記載</span><?php endif; ?></th>
+        <?php if (in_array($id, ['naishikyo', 'ope'], true)): ?><span class="by-toutyoku">外来・手術室が記載</span><?php endif; ?></th>
       <?php for ($d = $from; $d <= $to; $d = date('Y-m-d', strtotime("$d +1 day"))):
           $cell = $board[$d][$id] ?? ['status' => 'none', 'missing' => []];
           [$lab, $cls] = $labels[$cell['status']];
@@ -154,7 +154,7 @@ foreach ($messages as [$m, $k]) {
   <span class="badge st-submitted">提出済</span>
   <span class="badge st-confirmed">医事課確定</span>
 </p>
-<p class="note">外来（日報転記）・病棟・救急・当直は、当直者が記載します。内視鏡室・手術室は、外来と手術室の職員も記載します。</p>
+<p class="note">外来（日報転記）・病棟・救急・当直は、当直者が記載します。内視鏡室・手術室は、外来・手術室（外来・内視鏡室・手術室の職員）が記載します。</p>
 <?php if (is_ijika($user)): ?>
 <p class="note">表のいちばん下の「確定」で、その日の提出済み（緑）の部署をまとめて確定します（濃い緑になり、部署は直せなくなります）。
   未入力・途中・欠測ありの部署は確定しません。「外す」で確定を外すと、部署がまた直せます。確定後の医事課の訂正は変更履歴に残ります。</p>

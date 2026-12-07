@@ -56,7 +56,7 @@ function manual_for_user(array $user): array
     if (can_edit_dept($plain, 'toutyoku')) {
         $keys[] = 'toutyoku';
     }
-    foreach (['naishikyo', 'ope'] as $x) {          // 外来・手術室の職員は内視鏡室・手術室も
+    foreach (['naishikyo', 'ope'] as $x) {          // 外来・手術室の職員は内視鏡室・手術室の両方
         if (can_edit_dept($plain, $x) && $own !== $x) {
             $keys[] = 'dept:' . $x;
         }
@@ -204,7 +204,7 @@ function manual_hajime(): string
 <table class="manual-table">
   <tr><th>入力画面</th><th>入力する人</th></tr>
   <tr><td>外来（日報転記）・病棟・救急・当直</td><td><b>当直者</b>（総務課・医事課・事務部の職員、当直の職員）</td></tr>
-  <tr><td>内視鏡室・手術室</td><td><b>外来・手術室の職員</b>（内視鏡室は内視鏡室の職員も）</td></tr>
+  <tr><td>内視鏡室・手術室</td><td><b>外来・手術室</b>（外来・内視鏡室・手術室の職員）</td></tr>
   <tr><td>{$others}</td><td>それぞれの<b>部署の職員</b>（その部署の業務量をそのまま入力）</td></tr>
 </table>
 <p class="note">医事課・管理者は、パスワードを確かめたあと、すべての画面に入力・訂正できます。くわしくは「全職員共通」と各部署のマニュアルを見てください。</p>
@@ -223,9 +223,9 @@ function manual_zenin(): string
         if (in_array($id, TOUTYOKU_DEPTS, true)) {
             $who = '当直者（総務課・医事課・事務部の職員、当直の職員、役割が当直者の人）';
         } elseif ($id === 'naishikyo') {
-            $who = '内視鏡室の職員・外来の職員・手術室の職員';
+            $who = '外来・手術室（外来・内視鏡室・手術室の職員）';
         } elseif ($id === 'ope') {
-            $who = '手術室の職員・外来の職員';
+            $who = '外来・手術室（外来・内視鏡室・手術室の職員）';
         } else {
             $who = $d['dept_name'] . 'の職員';
         }
@@ -271,7 +271,7 @@ Excelに転記したり、電話で入力を確認したりする作業はなく
   <tr><td><span class="badge st-confirmed">医事課確定</span></td><td>医事課が確定した。部署はもう直せない</td></tr>
 </table>
 <p>上の「表示日」は、開いたときは前日です。その下の「○月○日の未提出」には、表示日の分でまだ提出されていない部署と、空いている項目の名前が出ます。表は表示日までの14日分です。ほかの日を見るときは、表示日を変えて「表示」を押します。
-部署名の横の「当直者が記載」は当直者が入力する画面、「外来・手術室も記載」は外来・手術室の職員も入力できる画面です。</p>
+部署名の横の「当直者が記載」は当直者が入力する画面、「外来・手術室が記載」は外来・手術室（外来・内視鏡室・手術室の職員）が入力する画面です。</p>
 
 <h2>5. 入力のしかた（入力する部署の人）</h2>
 <ol>
@@ -380,7 +380,7 @@ HTML;
 function manual_dept(string $id, array $d): string
 {
     $name  = h($d['dept_name']);
-    $who   = ['naishikyo' => '内視鏡室の職員と、<b>外来・手術室の職員</b>', 'ope' => '手術室の職員と、<b>外来の職員</b>'][$id] ?? "{$name}の職員";
+    $who   = in_array($id, ['naishikyo', 'ope'], true) ? '<b>外来・手術室</b>（外来・内視鏡室・手術室の職員）' : "{$name}の職員";
     $extra = '';
     switch ($id) {
         case 'renkei':
@@ -391,10 +391,10 @@ function manual_dept(string $id, array $d): string
             $extra = '<p>癌新登録数は、2026年11月から診療情報管理室が入力します（それまでは検査科の画面でした）。</p>';
             break;
         case 'naishikyo':
-            $extra = '<p>外来・手術室の職員も入力できます。誰が入れても、入力した人と時刻が残ります。</p>';
+            $extra = '<p>外来・内視鏡室・手術室はまとめて「外来・手術室」という1つの部署です。内視鏡室・手術室の両方の画面を、外来・手術室の職員が入力します。誰が入れても、入力した人と時刻が残ります。</p>';
             break;
         case 'ope':
-            $extra = '<p>外来の職員も入力できます（内視鏡室の入力も、外来・手術室の職員が行います）。誰が入れても、入力した人と時刻が残ります。</p>';
+            $extra = '<p>外来・内視鏡室・手術室はまとめて「外来・手術室」という1つの部署です。内視鏡室・手術室の両方の画面を、外来・手術室の職員が入力します。誰が入れても、入力した人と時刻が残ります。</p>';
             break;
     }
     $step = manual_entry_steps($id);
