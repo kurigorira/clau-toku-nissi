@@ -233,6 +233,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $messages[] = ["一覧の {$n}人 を保存しました。", 'ok'];
     }
 
+    // ---- 職員をすべて削除（CSVで取り込み直す前に）。作業中の管理者本人は残す。消す前に必ずバックアップ ----
+    // 入力の記録・変更履歴・閲覧履歴は職員IDだけを持つので、同じIDで取り込み直せば名前は戻る
+    if ($action === 'delete_all') {
+        if (trim((string)($_POST['confirm'] ?? '')) !== '削除') {
+            $messages[] = ['確認の欄に「削除」と入れてから押してください。職員は消していません。', 'error'];
+        } else {
+            $bk = users_backup_sql();
+            if ($bk['error'] !== null) {
+                $messages[] = ['バックアップを取れなかったので、削除していません：' . $bk['error'], 'error'];
+            } else {
+                $n = db_exec('DELETE FROM m_user WHERE user_id <> ?', [$user['user_id']]);
+                unset($_SESSION['csv_emr'], $_SESSION['csv_import']);
+                $messages[] = ["職員を{$n}人削除しました（あなた（{$user['user_id']}）だけ残しています）。続けて「CSVで一括登録」で取り込んでください。"
+                    . "　バックアップ：{$bk['path']}（元に戻すときは php db\\tools\\run_sql.php でこのファイルを流す）", 'ok'];
+            }
+        }
+    }
+
     if ($action === 'reset_pw') {
         $id = (string)($_POST['user_id'] ?? '');
         $pw = (string)($_POST['password'] ?? '');
@@ -629,6 +647,23 @@ $dnTable = $dnTable ?? null;
     <?php endforeach; ?>
   </table>
   <p class="actions"><button type="submit" class="primary">一覧の変更を保存</button></p>
+</form>
+
+<h2>職員をすべて削除（CSVで取り込み直す前に）</h2>
+<form method="post" class="delete-all">
+  <?= csrf_field() ?>
+  <input type="hidden" name="action" value="delete_all">
+  <p>
+    <label>確認のため「削除」と入力 <input type="text" name="confirm" size="6" autocomplete="off"></label>
+    <button type="submit">職員をすべて削除</button>
+  </p>
+  <p class="note">
+    作業しているあなた（<?= h($user['user_id']) ?>）以外の職員を、職員マスタから消します。消す前に職員マスタのバックアップ（SQL）を
+    config.php の backup.dir に取ります（取れないときは消しません）。そのあと「CSVで一括登録」で取り込み直してください。<br>
+    ・入力の記録・変更履歴・閲覧履歴は消えません。同じ職員IDで取り込み直せば、名前もそのまま出ます。<br>
+    ・一人ひとりの「入力する画面」「役割」「予備ログインのパスワード」は消えます（取り込み直すと、部署名の対応と部署ごとの役割で決め直します）。
+    部署名の対応表・部署ごとの役割は残ります。
+  </p>
 </form>
 
 <?php if (!empty($_GET['pw'])): $pwId = (string)$_GET['pw']; ?>

@@ -410,3 +410,42 @@ function emr_role_guess(string $emrName): string
     // 管理者は数名だけなので、部署ごとには決めず職員画面で一人ずつ付ける
     return 'keep';
 }
+
+/**
+ * 職員マスタ（m_user）を全件、復旧用の SQL ファイルに書く（職員をすべて削除する前に取る）。
+ * 保存先は config.php の backup.dir（無ければ作る）。公開フォルダの中・書けない場所なら失敗。
+ * 復旧：php db\tools\run_sql.php <このファイル>（m_user を消してから、書き出した全員を入れ直す）
+ *
+ * @return array ['path' => ファイル|null, 'count' => 人数, 'error' => 文|null]
+ */
+function users_backup_sql(): array
+{
+    $dir = rtrim(str_replace('\\', '/', (string)((cfg('backup') ?? [])['dir'] ?? '')), '/');
+    $fail = fn(string $m) => ['path' => null, 'count' => 0, 'error' => $m];
+    if ($dir === '') {
+        return $fail('config.php の backup.dir（バックアップの保存先）が設定されていません。');
+    }
+    foreach (['/htdocs/', '/www/', '/public_html/', '/wwwroot/', '/webroot/', '/public/'] as $m) {
+        if (stripos($dir . '/', $m) !== false) {
+            return $fail('バックアップの保存先が公開フォルダの中です（' . $dir . '）。config.php の backup.dir を直してください。');
+        }
+    }
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
+        return $fail('バックアップの保存先を作れません（' . $dir . '）。');
+    }
+    $pdo  = db();
+    $rows = db_all('SELECT * FROM m_user ORDER BY user_id');
+    $lit  = fn($v) => $v === null ? 'NULL' : $pdo->quote((string)$v);
+    $sql  = "-- 職員マスタ（m_user）のバックアップ " . date('Y-m-d H:i:s') . '　' . count($rows) . "人\n"
+          . "-- 復旧：php db\\tools\\run_sql.php このファイル（今の職員マスタを消して、この時点の全員に戻す）\n"
+          . "DELETE FROM m_user;\n";
+    foreach ($rows as $r) {
+        $sql .= 'INSERT INTO m_user (' . implode(',', array_keys($r)) . ') VALUES ('
+              . implode(',', array_map($lit, array_values($r))) . ");\n";
+    }
+    $path = $dir . '/m_user_' . date('Ymd_His') . '.sql';
+    if (@file_put_contents($path, $sql) === false) {
+        return $fail('バックアップを書けません（' . $path . '）。');
+    }
+    return ['path' => $path, 'count' => count($rows), 'error' => null];
+}
