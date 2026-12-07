@@ -201,7 +201,7 @@ function toukei_spec(string $sheet): ?array
             ];
         case '6':
             return [
-                ['group' => '薬剤科', 'subs' => [
+                ['group' => '薬剤部', 'subs' => [
                     ['name' => '服薬指導', 'cols' => tk_tc('fukuyaku')],
                     ['name' => '調剤件数', 'cols' => [
                         ['label' => '入院', 'code' => 'chouzai_nyuin'],

@@ -116,9 +116,9 @@ kentai_nyuin,検体検査 入院,kensa,kensa,検査科,input,,int,件,1400,1,0,5
 kentai_gairai,検体検査 外来,kensa,kensa,検査科,input,,int,件,1410,1,0,500,,⑤!X,,sum
 kentai_total,検体検査 入＋外,kensa,kensa,検査科,sum,"kentai_nyuin,kentai_gairai",int,件,1420,0,,,k12,⑤!Y,,sum
 sas,SAS,kensa,kensa,検査科,input,,int,件,1430,0,0,50,k13,⑤!AA,,sum
-fukuyaku,服薬指導,yakuzai,yakuzai,薬剤科,input,,int,件,1500,1,0,200,k17,⑥!C,,sum
-chouzai_nyuin,調剤件数（入院）,yakuzai,yakuzai,薬剤科,input,,int,件,1510,1,0,500,k18,⑥!E,,sum
-chouzai_gairai,調剤件数（外来）,yakuzai,yakuzai,薬剤科,input,,int,件,1520,1,0,500,k19,⑥!G,,sum
+fukuyaku,服薬指導,yakuzai,yakuzai,薬剤部,input,,int,件,1500,1,0,200,k17,⑥!C,,sum
+chouzai_nyuin,調剤件数（入院）,yakuzai,yakuzai,薬剤部,input,,int,件,1510,1,0,500,k18,⑥!E,,sum
+chouzai_gairai,調剤件数（外来）,yakuzai,yakuzai,薬剤部,input,,int,件,1520,1,0,500,k19,⑥!G,,sum
 eiyou_nyuin,栄養指導 ①入院,eiyou,eiyou,栄養科,input,,int,件,1600,0,0,100,,⑥!I,その他含まず,sum
 eiyou_gairai,栄養指導 ②外来,eiyou,eiyou,栄養科,input,,int,件,1610,0,0,100,,⑥!J,その他含まず,sum
 eiyou_other,栄養指導 ④その他,eiyou,eiyou,栄養科,input,,int,件,1620,0,0,100,,⑥!L,ドック等,sum

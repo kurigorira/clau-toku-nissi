@@ -47,7 +47,7 @@ function nippo_saikei(): array
     return ['rehab' => 'リハビリ', 'dock' => 'ドック', 'kenshin' => '健診', 'houshin' => '訪問診療科'];
 }
 
-/** 訪問診療科内訳（再掲）。紙の並び順。値は医療保険の訪問系の項目（訪問看護・リハビリ科・栄養科・薬剤科の欄）に入る。 */
+/** 訪問診療科内訳（再掲）。紙の並び順。値は医療保険の訪問系の項目（訪問看護・リハビリ科・栄養科・薬剤部の欄）に入る。 */
 function nippo_houshin_uchi(): array
 {
     return [

@@ -1,6 +1,6 @@
 -- 自動生成ファイル。直接編集しないこと。
 -- db/master/*.csv を編集し、php db/tools/build_seed.php で再生成する。
--- 生成日時: 2026-12-02 09:07:35
+-- 生成日時: 2026-12-07 06:33:46
 
 DELETE FROM m_item;
 DELETE FROM m_config WHERE config_key NOT LIKE 'emr_dept:%' AND config_key NOT LIKE 'emr_role:%';
@@ -13,7 +13,7 @@ INSERT INTO m_dept (dept_id,dept_name,sort_no,deadline_time,entry_days,is_active
 INSERT INTO m_dept (dept_id,dept_name,sort_no,deadline_time,entry_days,is_active) VALUES ('naishikyo','内視鏡室',50,'18:00','1234567',1);
 INSERT INTO m_dept (dept_id,dept_name,sort_no,deadline_time,entry_days,is_active) VALUES ('housha','放射線科',60,'18:00','1234567',1);
 INSERT INTO m_dept (dept_id,dept_name,sort_no,deadline_time,entry_days,is_active) VALUES ('kensa','検査科',70,'18:00','1234567',1);
-INSERT INTO m_dept (dept_id,dept_name,sort_no,deadline_time,entry_days,is_active) VALUES ('yakuzai','薬剤科',80,'18:00','1234567',1);
+INSERT INTO m_dept (dept_id,dept_name,sort_no,deadline_time,entry_days,is_active) VALUES ('yakuzai','薬剤部',80,'18:00','1234567',1);
 INSERT INTO m_dept (dept_id,dept_name,sort_no,deadline_time,entry_days,is_active) VALUES ('eiyou','栄養科',90,'18:00','1234567',1);
 INSERT INTO m_dept (dept_id,dept_name,sort_no,deadline_time,entry_days,is_active) VALUES ('rehab','リハビリテーション科',100,'18:00','1234567',1);
 INSERT INTO m_dept (dept_id,dept_name,sort_no,deadline_time,entry_days,is_active) VALUES ('ope','手術室',110,'18:00','1234567',1);
@@ -144,9 +144,9 @@ INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('kentai_gairai','検体検査 外来','kensa','kensa','検査科','input',NULL,'int','sum','件',1410,1,0,500,'2000-01-01',NULL,NULL,'⑤!X','');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('kentai_total','検体検査 入＋外','kensa','kensa','検査科','sum','kentai_nyuin,kentai_gairai','int','sum','件',1420,0,NULL,NULL,'2000-01-01',NULL,'k12','⑤!Y','');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('sas','SAS','kensa','kensa','検査科','input',NULL,'int','sum','件',1430,0,0,50,'2000-01-01',NULL,'k13','⑤!AA','');
-INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('fukuyaku','服薬指導','yakuzai','yakuzai','薬剤科','input',NULL,'int','sum','件',1500,1,0,200,'2000-01-01',NULL,'k17','⑥!C','');
-INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('chouzai_nyuin','調剤件数（入院）','yakuzai','yakuzai','薬剤科','input',NULL,'int','sum','件',1510,1,0,500,'2000-01-01',NULL,'k18','⑥!E','');
-INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('chouzai_gairai','調剤件数（外来）','yakuzai','yakuzai','薬剤科','input',NULL,'int','sum','件',1520,1,0,500,'2000-01-01',NULL,'k19','⑥!G','');
+INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('fukuyaku','服薬指導','yakuzai','yakuzai','薬剤部','input',NULL,'int','sum','件',1500,1,0,200,'2000-01-01',NULL,'k17','⑥!C','');
+INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('chouzai_nyuin','調剤件数（入院）','yakuzai','yakuzai','薬剤部','input',NULL,'int','sum','件',1510,1,0,500,'2000-01-01',NULL,'k18','⑥!E','');
+INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('chouzai_gairai','調剤件数（外来）','yakuzai','yakuzai','薬剤部','input',NULL,'int','sum','件',1520,1,0,500,'2000-01-01',NULL,'k19','⑥!G','');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('eiyou_nyuin','栄養指導 ①入院','eiyou','eiyou','栄養科','input',NULL,'int','sum','件',1600,0,0,100,'2000-01-01',NULL,NULL,'⑥!I','その他含まず');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('eiyou_gairai','栄養指導 ②外来','eiyou','eiyou','栄養科','input',NULL,'int','sum','件',1610,0,0,100,'2000-01-01',NULL,NULL,'⑥!J','その他含まず');
 INSERT INTO m_item (item_code,item_name,dept_id,group_code,group_name,calc_type,calc_source,value_type,agg_type,unit,sort_no,required,min_value,max_value,valid_from,valid_to,legacy_column,excel_ref,note) VALUES ('eiyou_other','栄養指導 ④その他','eiyou','eiyou','栄養科','input',NULL,'int','sum','件',1620,0,0,100,'2000-01-01',NULL,NULL,'⑥!L','ドック等');
