@@ -254,6 +254,12 @@ if (version_compare(PHP_VERSION, '7.4.0', '>=')) {
         try {
             $sdp = staff_db_connect($sdc);
             line('OK', '電子カルテシステムへの接続', '成功');
+            // NEWTONS2.0 のユーザーマスタ（Userm）があれば先に出す
+            $um = staff_db_table($sdp, 'Userm');
+            if ($um !== null) {
+                line('OK', 'ユーザーマスタ ' . $um['name'], count($um['columns']) . '列 … ' . implode(', ', array_slice(array_keys($um['columns']), 0, 30))
+                    . (count($um['columns']) > 30 ? ' ほか' : ''));
+            }
             $cand = staff_db_candidates($sdp);
             if (!$cand) {
                 line('注意', '職員テーブルの候補', '名前に syoku・staff などを含むテーブルが見つかりません');
@@ -263,7 +269,7 @@ if (version_compare(PHP_VERSION, '7.4.0', '>=')) {
                     . implode(', ', array_slice($c['columns'], 0, 25)) . (count($c['columns']) > 25 ? ' ほか' : ''));
             }
             if (trim((string)(isset($sdc['sql']) ? $sdc['sql'] : '')) === '') {
-                line('注意', '職員を読む SELECT 文', '未設定 … 上の候補から ID・氏名・部署名の列を選び、config.php の staff_db.sql に書く');
+                line('情報', '職員を読む列', 'config.php の staff_db.sql は空 … 職員画面の「読む先の設定」でテーブル（Userm）と列を選ぶ');
             } else {
                 $sdf = staff_db_fetch($sdc);
                 if ($sdf['error'] !== null) {

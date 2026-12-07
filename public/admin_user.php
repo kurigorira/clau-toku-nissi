@@ -64,6 +64,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $preview = csv_emr_start(staff_db_read(), !empty($_POST['deactivate_missing']), $user['user_id'], $messages);
     }
 
+    // 読む先の設定（電子カルテシステムのどのテーブル・どの列から職員を読むか）。列を読んで見本を見る／保存する
+    if ($action === 'db_setup_try' || $action === 'db_setup_save') {
+        $dbSet = [];
+        $in    = is_array($_POST['s'] ?? null) ? $_POST['s'] : [];
+        foreach (['table', 'id_col', 'name_col', 'dept_col', 'retire_col', 'filter_col', 'filter_val'] as $k) {
+            $dbSet[$k] = is_string($in[$k] ?? null) ? trim(mb_substr($in[$k], 0, 128)) : '';
+        }
+        if ($dbSet['table'] === '') {
+            $dbSet['table'] = 'Userm';
+        }
+        $c = staff_db_conf();
+        try {
+            $pdo     = staff_db_connect($c);
+            $dbTable = staff_db_table($pdo, $dbSet['table']);
+            if ($dbTable === null) {
+                $messages[] = ["電子カルテシステムにテーブル「{$dbSet['table']}」が見つかりません。", 'error'];
+            } elseif ($dbSet['id_col'] !== '' && $dbSet['name_col'] !== '' && $dbSet['dept_col'] !== '') {
+                $dbSample = staff_db_sample($pdo, $dbSet);
+                if ($dbSample['error'] !== null) {
+                    $messages[] = [$dbSample['error'], 'error'];
+                } elseif ($action === 'db_setup_save') {
+                    staff_db_settings_save($dbSet);
+                    $messages[] = ["読む先を保存しました（{$dbTable['name']}・{$dbSample['count']}人）。「電子カルテシステムから読み込む」で読み込めます。", 'ok'];
+                }
+            } elseif ($action === 'db_setup_save') {
+                $messages[] = ['職員ID・氏名・部署の列を選んでください。', 'error'];
+            }
+        } catch (Throwable $e) {
+            $messages[] = ['電子カルテシステムにつながりません：' . $e->getMessage(), 'error'];
+        }
+    }
+
     // 電子カルテの部署名の対応を変えて、確認画面を作り直す（ファイルは選び直さない）
     if ($action === 'csv_remap') {
         $emr = $_SESSION['csv_emr'] ?? null;
@@ -431,9 +463,69 @@ endif; ?>
   <p class="note">電子カルテシステム（NEWTONS2.0）の職員テーブルから、電子カルテID・氏名・部署名を読みます。CSV と同じ確認画面が出て、
     部署名の対応を確かめてから「登録」で入ります（入力する画面・役割は、登録済みの人は今のまま）。</p>
 </form>
+
+<?php
+// 読む先の設定。POST で試した内容があればそれを、無ければ保存済みの設定を出す
+$dbSet   = $dbSet ?? staff_db_settings();
+$cfgSql  = trim((string)(staff_db_conf()['sql'] ?? '')) !== '';
+$colOpts = function (string $cur, bool $optional) use (&$dbTable) {
+    $o = $optional ? '<option value="">（使わない）</option>' : '<option value="">（選ぶ）</option>';
+    foreach (array_keys($dbTable['columns'] ?? []) as $c) {
+        $o .= '<option value="' . h($c) . '"' . ($c === $cur ? ' selected' : '') . '>' . h($c) . '（' . h($dbTable['columns'][$c]) . '）</option>';
+    }
+    return $o;
+};
+?>
+<h3>読む先の設定（どのテーブルのどの列から読むか）</h3>
+<?php if ($cfgSql): ?>
+  <p class="note">config.php の <code>staff_db.sql</code> に SELECT 文が書いてあるので、そちらで読みます（ここの設定は使いません）。</p>
 <?php else: ?>
-<p class="note">config.php の <code>staff_db</code>（電子カルテシステムの接続先と、職員を読む SELECT 文）を設定すると、
-  ここから職員を直接読み込めます。職員テーブルの候補は <code>php tools\check_env.php</code> で見られます。</p>
+<form method="post" class="staff-db-setup">
+  <?= csrf_field() ?>
+  <p>
+    <label>テーブル <input type="text" name="s[table]" value="<?= h($dbSet['table']) ?>" size="14"></label>
+    <?php if (!empty($dbTable)): ?>
+      <span class="note"><?= h($dbTable['name']) ?>（<?= count($dbTable['columns']) ?>列）</span>
+    <?php else: ?>
+      <span class="note">NEWTONS2.0 のユーザーマスタは Userm です</span>
+    <?php endif; ?>
+  </p>
+  <?php if (!empty($dbTable)): ?>
+  <table class="report">
+    <tr><th>職員ID（電子カルテID）の列</th><td><select name="s[id_col]"><?= $colOpts($dbSet['id_col'], false) ?></select></td></tr>
+    <tr><th>氏名の列</th><td><select name="s[name_col]"><?= $colOpts($dbSet['name_col'], false) ?></select></td></tr>
+    <tr><th>部署の列</th><td><select name="s[dept_col]"><?= $colOpts($dbSet['dept_col'], false) ?></select></td></tr>
+    <tr><th>退職日の列（任意）</th><td><select name="s[retire_col]"><?= $colOpts($dbSet['retire_col'], true) ?></select>
+      <span class="note">選ぶと、退職日が空・0・今日より後の人だけ読みます</span></td></tr>
+    <tr><th>絞り込み（任意）</th><td><select name="s[filter_col]"><?= $colOpts($dbSet['filter_col'], true) ?></select>
+      ＝ <input type="text" name="s[filter_val]" value="<?= h($dbSet['filter_val']) ?>" size="12">
+      <span class="note">例：施設コードの列 ＝ この病院のコード</span></td></tr>
+  </table>
+  <?php else: ?>
+    <?php foreach (['id_col', 'name_col', 'dept_col', 'retire_col', 'filter_col', 'filter_val'] as $k): ?>
+      <input type="hidden" name="s[<?= h($k) ?>]" value="<?= h($dbSet[$k]) ?>">
+    <?php endforeach; ?>
+  <?php endif; ?>
+  <p class="actions">
+    <button type="submit" name="action" value="db_setup_try">列を読む・見本を見る</button>
+    <?php if (!empty($dbTable)): ?><button type="submit" name="action" value="db_setup_save" class="primary">この設定を保存</button><?php endif; ?>
+  </p>
+  <?php if (!empty($dbSample) && $dbSample['error'] === null): ?>
+    <p>見本（先頭<?= count($dbSample['rows']) ?>行／読める人数 <strong><?= (int)$dbSample['count'] ?>人</strong>）</p>
+    <table class="report">
+      <tr><th>職員ID</th><th>氏名</th><th>部署</th></tr>
+      <?php foreach ($dbSample['rows'] as [$sid, $snm, $sdp]): ?>
+        <tr><td><?= h((string)$sid) ?></td><td><?= h((string)$snm) ?></td><td><?= h((string)$sdp) ?></td></tr>
+      <?php endforeach; ?>
+    </table>
+    <p class="note">職員IDが電子カルテのログインID（数字）、部署が部署名になっているか確かめてから「この設定を保存」を押してください。
+      部署がコード（数字など）でも読み込めます（確認画面の「部署名の対応」でコードごとに入力する画面を選びます）。</p>
+  <?php endif; ?>
+</form>
+<?php endif; ?>
+<?php else: ?>
+<p class="note">config.php の <code>staff_db</code>（電子カルテシステムの接続先 dsn・user・pass）を設定すると、
+  ここから職員を直接読み込めます（どのテーブルのどの列を読むかは、設定後にこの画面で選びます）。</p>
 <?php endif; ?>
 
 <h2>CSVで一括登録</h2>

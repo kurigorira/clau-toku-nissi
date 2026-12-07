@@ -365,22 +365,26 @@ http://10.20.103.125/nissi/public/index.php?staffId=＜電子カルテID＞
 
 **電子カルテシステム（NEWTONS2.0）から直接読み込む（2026-11〜）**
 
-職員画面の「**電子カルテシステムから読み込む**」で、電子カルテシステムの SQL Server の職員テーブルから電子カルテID・氏名・部署名を読む。
+職員画面の「**電子カルテシステムから読み込む**」で、電子カルテシステムの SQL Server の **ユーザーマスタ（Userm）** から電子カルテID・氏名・部署名を読む。
 CSV（syokuinID.csv）と同じ確認画面（部署名の対応表・新規／更新・電子カルテシステムに無い職員の無効化）が出て、「この内容で登録する」で入る。
 
-1. `config\config.php` に `staff_db` を書く（`config.sample.php` に例）。読み取り専用のユーザにする
+1. `config\config.php` に `staff_db` の接続先を書く（`config.sample.php` に例）。読み取り専用のユーザにする。`sql` は空のままでよい
    ```php
    'staff_db' => [
        'dsn'  => 'sqlsrv:Server=nagasakisrv11;Database=nagasakidb',
        'user' => 'viewer', 'pass' => '（パスワード）',
-       'sql'  => '',   // 2. で決める
+       'sql'  => '',
    ],
    ```
-2. `php tools\check_env.php` の「電子カルテシステムの職員テーブル」に、名前に syoku・staff などを含むテーブルと列の候補・件数が出る（中身は出さない）。
-   その中から職員ID・氏名・部署名の列を選び、`sql` に **emr_id・name・dept の別名で返す SELECT 文** を書く
-   （例 `SELECT SyokuinCd AS emr_id, SyokuinNm AS name, BusyoNm AS dept FROM dbo.massyokuin WHERE SsiCd = '05012000'`。退職者を除く条件があれば足す）
-3. もう一度 `check_env.php` で「職員を読む SELECT 文　○件（IDが数字の人 ○件・部署名 ○種類）」が出れば、職員画面のボタンが使える
+2. 職員画面の「**読む先の設定**」でテーブル（既定 `Userm`）を確かめ、「列を読む・見本を見る」→ 職員ID・氏名・部署の列をプルダウンで選ぶ。
+   任意で **退職日の列**（空・0・今日より後の人だけ読む）と **絞り込み**（例：施設コードの列＝この病院のコード）。
+   見本（先頭5行と読める人数）を確かめて「この設定を保存」（m_config の `staff_db:table`・`staff_db:id_col` … に入る）
+3. 「電子カルテシステムから読み込む」で確認画面 → 登録
 
+- 表名・列名は電子カルテシステムに実際にあるもの（INFORMATION_SCHEMA）だけを使って SELECT 文を組み立てる（画面から任意の SQL は書けない）
+- `php tools\check_env.php` の「電子カルテシステムの職員テーブル」に、接続の成否と Userm の列の一覧が出る（中身は出さない）
+- `config.php` の `sql` に SELECT 文（emr_id・name・dept の別名で返す）を書いた場合は、そちらが優先（今までどおり）
+- 部署が名前でなくコードのときも読み込める（確認画面の「部署名の対応」でコードごとに入力する画面を選ぶ）
 - ID は CSV と同じく先頭の0も含めてそのまま、全角は半角に、数字でない行は読まない
 - 接続・SQL の間違いは、職員画面に理由が出る（止まらない）。SELECT 文以外は受け付けない
 
