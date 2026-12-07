@@ -162,10 +162,26 @@ function staff_db_candidates(PDO $pdo): array
 
 /* ------------------------------------------------------------------ 読む先の設定（職員画面で選ぶ） */
 
+/** 読む先の設定の項目。 */
+function staff_db_setting_keys(): array
+{
+    return ['table', 'id_col', 'name_col', 'dept_col', 'retire_col', 'flag_col', 'flag_pos', 'flag_val', 'filter_col', 'filter_val', 'dn_table', 'dn_code', 'dn_name', 'dn_fcol', 'dn_fval'];
+}
+
+/**
+ * Userm（NEWTONS2.0 のユーザーマスタ定義）の既定の列。テーブルが Userm でまだ何も選んでいないときに最初から選んでおく。
+ * Tantocd＝ｺｰﾄﾞ、Tantonam＝漢字名称、Busyo＝部署ｺｰﾄﾞ、Yobi の5桁目＝1 が退職者。
+ */
+function staff_db_userm_defaults(): array
+{
+    return ['id_col' => 'Tantocd', 'name_col' => 'Tantonam', 'dept_col' => 'Busyo', 'flag_col' => 'Yobi', 'flag_pos' => '5', 'flag_val' => '1'];
+}
+
 /** 画面で選んだ読む先（m_config の staff_db:*）。テーブルの既定は Userm（NEWTONS2.0 のユーザーマスタ）。 */
 function staff_db_settings(): array
 {
-    $set = ['table' => 'Userm', 'id_col' => '', 'name_col' => '', 'dept_col' => '', 'retire_col' => '', 'filter_col' => '', 'filter_val' => ''];
+    $set = array_fill_keys(staff_db_setting_keys(), '');
+    $set['table'] = 'Userm';
     if (function_exists('db_all')) {
         foreach (db_all("SELECT config_key, config_value FROM m_config WHERE config_key LIKE 'staff_db:%'") as $r) {
             $k = substr($r['config_key'], 9);
@@ -183,7 +199,7 @@ function staff_db_settings(): array
 /** 読む先を保存する（m_config）。 */
 function staff_db_settings_save(array $set): void
 {
-    foreach (['table', 'id_col', 'name_col', 'dept_col', 'retire_col', 'filter_col', 'filter_val'] as $k) {
+    foreach (staff_db_setting_keys() as $k) {
         db_exec('DELETE FROM m_config WHERE config_key = ?', ['staff_db:' . $k]);
         db_exec("INSERT INTO m_config (config_key, valid_from, config_value, note) VALUES (?, '2000-01-01', ?, ?)",
             ['staff_db:' . $k, (string)($set[$k] ?? ''), '職員を読む電子カルテシステムのテーブル・列（職員画面の「読む先の設定」）']);
@@ -239,40 +255,81 @@ function staff_db_ident(PDO $pdo, string $name, bool $isTable = false): string
 
 /**
  * 読む先の設定から SELECT 文を組み立てる。表・列は実際にあるものだけ（画面から任意の SQL は書けない）。
- * 退職日の列を選んだときは、空・0・今日より後の人だけ。絞り込み（列＝値）を選んだときは、その値の人だけ。
+ *   退職日の列 … 空・0・今日より後の人だけ
+ *   退職者の印 … 列の n 文字目が値の人を除く（Userm は Yobi の5文字目＝1）
+ *   絞り込み   … 列＝値の人だけ
+ *   部署名を引く表 … 部署コードを名前にする（コードの列・名称の列・絞り込み）。見つからないコードはコードのまま
+ * 結果の列は emr_id・name・dept（名前）・dept_code（元の値）。
+ *
+ * @param bool $withRetired true なら退職者も含める（見本で「除いた人数」を数えるため）
  * @return array ['sql' => 文, 'params' => [...], 'table' => 'dbo.Userm', 'error' => 文|null]
  */
-function staff_db_build_select(PDO $pdo, array $set): array
+function staff_db_build_select(PDO $pdo, array $set, bool $withRetired = false): array
 {
+    $set += array_fill_keys(staff_db_setting_keys(), '');
+    $fail = fn(string $msg, string $t = '') => ['sql' => '', 'params' => [], 'table' => $t, 'error' => $msg];
     $t = staff_db_table($pdo, $set['table']);
     if ($t === null) {
-        return ['sql' => '', 'params' => [], 'table' => '', 'error' => "電子カルテシステムにテーブル「{$set['table']}」が見つかりません。"];
+        return $fail("電子カルテシステムにテーブル「{$set['table']}」が見つかりません。");
     }
-    foreach (['id_col' => '職員ID', 'name_col' => '氏名', 'dept_col' => '部署', 'retire_col' => '退職日', 'filter_col' => '絞り込み'] as $k => $label) {
+    foreach (['id_col' => '職員ID', 'name_col' => '氏名', 'dept_col' => '部署', 'retire_col' => '退職日', 'flag_col' => '退職者の印', 'filter_col' => '絞り込み'] as $k => $label) {
         if ($set[$k] !== '' && !array_key_exists($set[$k], $t['columns'])) {
-            return ['sql' => '', 'params' => [], 'table' => $t['name'], 'error' => "{$label}の列「{$set[$k]}」が {$t['name']} にありません。"];
+            return $fail("{$label}の列「{$set[$k]}」が {$t['name']} にありません。", $t['name']);
         }
     }
-    $q = fn(string $c) => staff_db_ident($pdo, $c);
-    $sql = 'SELECT ' . $q($set['id_col']) . ' AS emr_id, ' . $q($set['name_col']) . ' AS name, ' . $q($set['dept_col']) . ' AS dept'
-         . ' FROM ' . staff_db_ident($pdo, $t['name'], true);
-    $where = [];
+    $sqlite = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
+    $u = fn(string $c) => 'u.' . staff_db_ident($pdo, $c);
     $params = [];
+
+    // 部署名を引く表（相関サブクエリ。名前が2つ以上あっても職員の行は増えない）
+    $dept = $u($set['dept_col']);
+    if ($set['dn_table'] !== '') {
+        $d = staff_db_table($pdo, $set['dn_table']);
+        if ($d === null) {
+            return $fail("部署名を引く表「{$set['dn_table']}」が見つかりません。", $t['name']);
+        }
+        foreach (['dn_code' => 'コード', 'dn_name' => '名称', 'dn_fcol' => '絞り込み'] as $k => $label) {
+            if ($set[$k] !== '' && !array_key_exists($set[$k], $d['columns'])) {
+                return $fail("部署名を引く表の{$label}の列「{$set[$k]}」が {$d['name']} にありません。", $t['name']);
+            }
+        }
+        if ($set['dn_code'] === '' || $set['dn_name'] === '') {
+            return $fail('部署名を引く表の、コードの列と名称の列を選んでください。', $t['name']);
+        }
+        $n  = fn(string $c) => 'n.' . staff_db_ident($pdo, $c);
+        $sub = 'SELECT MAX(RTRIM(' . $n($set['dn_name']) . ')) FROM ' . staff_db_ident($pdo, $d['name'], true) . ' n'
+             . ' WHERE RTRIM(' . $n($set['dn_code']) . ') = RTRIM(' . $u($set['dept_col']) . ')';
+        if ($set['dn_fcol'] !== '') {
+            $sub .= ' AND ' . $n($set['dn_fcol']) . ' = ?';
+            $params[] = $set['dn_fval'];
+        }
+        $dept = 'COALESCE((' . $sub . '), ' . $u($set['dept_col']) . ')';
+    }
+    $sql = 'SELECT ' . $u($set['id_col']) . ' AS emr_id, ' . $u($set['name_col']) . ' AS name, ' . $dept . ' AS dept, '
+         . $u($set['dept_col']) . ' AS dept_code FROM ' . staff_db_ident($pdo, $t['name'], true) . ' u';
+
+    $where = [];
     if ($set['filter_col'] !== '') {
-        $where[]  = $q($set['filter_col']) . ' = ?';
+        $where[]  = $u($set['filter_col']) . ' = ?';
         $params[] = $set['filter_val'];
     }
-    if ($set['retire_col'] !== '') {
-        $r = $q($set['retire_col']);
+    if (!$withRetired && $set['retire_col'] !== '') {
+        $r = $u($set['retire_col']);
         if (preg_match('/date|time/', $t['columns'][$set['retire_col']])) {
             $where[]  = "({$r} IS NULL OR {$r} > ?)";              // 日付の型
             $params[] = date('Y-m-d');
         } else {
             // 文字の型（20261231・2026/12/31 など）。空・0だけの値は退職していない人
-            $n = "REPLACE(REPLACE({$r}, '/', ''), '-', '')";
-            $where[]  = "({$r} IS NULL OR {$n} IN ('', '0', '00000000') OR {$n} > ?)";
+            $x = "REPLACE(REPLACE({$r}, '/', ''), '-', '')";
+            $where[]  = "({$r} IS NULL OR {$x} IN ('', '0', '00000000') OR {$x} > ?)";
             $params[] = date('Ymd');
         }
+    }
+    if (!$withRetired && $set['flag_col'] !== '' && $set['flag_val'] !== '') {
+        $pos = max(1, min(100, (int)$set['flag_pos']));
+        $f   = $u($set['flag_col']);
+        $where[]  = "({$f} IS NULL OR " . ($sqlite ? 'substr' : 'SUBSTRING') . "({$f}, {$pos}, 1) <> ?)";
+        $params[] = $set['flag_val'];
     }
     if ($where) {
         $sql .= ' WHERE ' . implode(' AND ', $where);
@@ -281,30 +338,35 @@ function staff_db_build_select(PDO $pdo, array $set): array
 }
 
 /**
- * 見本（先頭 $n 行）と、読める人数。職員画面で列を選ぶときに使う（管理者の画面だけ）。
- * @return array ['rows' => [[ID, 氏名, 部署], ...], 'count' => 人数, 'error' => 文|null]
+ * 見本（先頭 $n 行）と人数。職員画面で列を選ぶときに使う（管理者の画面だけ）。
+ * @return array ['rows' => [[ID, 氏名, 部署名, 部署コード], ...], 'count' => 読める人数, 'retired' => 退職者として除いた人数,
+ *                'ids' => 読める人のID（全員）, 'error' => 文|null]
  */
 function staff_db_sample(PDO $pdo, array $set, int $n = 5): array
 {
+    $none = ['rows' => [], 'count' => 0, 'retired' => 0, 'ids' => []];
     $b = staff_db_build_select($pdo, $set);
     if ($b['error'] !== null) {
-        return ['rows' => [], 'count' => 0, 'error' => $b['error']];
+        return $none + ['error' => $b['error']];
     }
     try {
         $st = $pdo->prepare($b['sql']);
         $st->execute($b['params']);
-        $rows = [];
-        $count = 0;
+        $out = $none;
         foreach ($st as $r) {
             $r = array_change_key_case($r, CASE_LOWER);
-            if ($count < $n) {
-                $rows[] = [$r['emr_id'], $r['name'], $r['dept']];
+            if ($out['count'] < $n) {
+                $out['rows'][] = [$r['emr_id'], $r['name'], $r['dept'], $r['dept_code']];
             }
-            $count++;
+            $out['ids'][] = trim((string)$r['emr_id']);
+            $out['count']++;
         }
-        return ['rows' => $rows, 'count' => $count, 'error' => null];
+        $all = staff_db_build_select($pdo, $set, true);
+        $st  = $pdo->prepare('SELECT COUNT(*) FROM (' . $all['sql'] . ') x');
+        $st->execute($all['params']);
+        $out['retired'] = max(0, (int)$st->fetchColumn() - $out['count']);
+        return $out + ['error' => null];
     } catch (Throwable $e) {
-        return ['rows' => [], 'count' => 0, 'error' => '読めませんでした：' . $e->getMessage()];
+        return $none + ['error' => '読めませんでした：' . $e->getMessage()];
     }
 }
-

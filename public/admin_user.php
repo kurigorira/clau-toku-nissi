@@ -68,28 +68,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'db_setup_try' || $action === 'db_setup_save') {
         $dbSet = [];
         $in    = is_array($_POST['s'] ?? null) ? $_POST['s'] : [];
-        foreach (['table', 'id_col', 'name_col', 'dept_col', 'retire_col', 'filter_col', 'filter_val'] as $k) {
+        foreach (staff_db_setting_keys() as $k) {
             $dbSet[$k] = is_string($in[$k] ?? null) ? trim(mb_substr($in[$k], 0, 128)) : '';
         }
         if ($dbSet['table'] === '') {
             $dbSet['table'] = 'Userm';
         }
-        $c = staff_db_conf();
         try {
-            $pdo     = staff_db_connect($c);
+            $pdo     = staff_db_connect(staff_db_conf());
             $dbTable = staff_db_table($pdo, $dbSet['table']);
+            $dnTable = $dbSet['dn_table'] !== '' ? staff_db_table($pdo, $dbSet['dn_table']) : null;
             if ($dbTable === null) {
                 $messages[] = ["電子カルテシステムにテーブル「{$dbSet['table']}」が見つかりません。", 'error'];
-            } elseif ($dbSet['id_col'] !== '' && $dbSet['name_col'] !== '' && $dbSet['dept_col'] !== '') {
-                $dbSample = staff_db_sample($pdo, $dbSet);
-                if ($dbSample['error'] !== null) {
-                    $messages[] = [$dbSample['error'], 'error'];
-                } elseif ($action === 'db_setup_save') {
-                    staff_db_settings_save($dbSet);
-                    $messages[] = ["読む先を保存しました（{$dbTable['name']}・{$dbSample['count']}人）。「電子カルテシステムから読み込む」で読み込めます。", 'ok'];
+            } else {
+                // Userm で列がまだ1つも選ばれていなければ、ユーザーマスタ定義の列を最初から選んでおく
+                if (strcasecmp(substr((string)strrchr('.' . $dbTable['name'], '.'), 1), 'Userm') === 0
+                    && $dbSet['id_col'] === '' && $dbSet['name_col'] === '' && $dbSet['dept_col'] === '') {
+                    foreach (staff_db_userm_defaults() as $k => $v) {
+                        if (in_array($k, ['flag_pos', 'flag_val'], true) || array_key_exists($v, $dbTable['columns'])) {
+                            $dbSet[$k] = $v;
+                        }
+                    }
+                    if ($dbSet['flag_col'] === '') {
+                        $dbSet['flag_pos'] = $dbSet['flag_val'] = '';
+                    }
                 }
-            } elseif ($action === 'db_setup_save') {
-                $messages[] = ['職員ID・氏名・部署の列を選んでください。', 'error'];
+                if ($dbSet['dn_table'] !== '' && $dnTable === null) {
+                    $messages[] = ["部署名を引く表「{$dbSet['dn_table']}」が見つかりません。", 'error'];
+                } elseif ($dbSet['id_col'] !== '' && $dbSet['name_col'] !== '' && $dbSet['dept_col'] !== ''
+                          && ($dbSet['dn_table'] === '' || ($dbSet['dn_code'] !== '' && $dbSet['dn_name'] !== ''))) {
+                    $dbSample = staff_db_sample($pdo, $dbSet);
+                    if ($dbSample['error'] !== null) {
+                        $messages[] = [$dbSample['error'], 'error'];
+                    } else {
+                        // 登録済みの職員IDと何人一致するか（Tantocd が電子カルテから渡される職員IDと同じかを確かめる）
+                        $known = array_flip(array_map('strval', array_column(db_all('SELECT user_id FROM m_user'), 'user_id')));
+                        $dbSample['match'] = 0;
+                        foreach ($dbSample['ids'] as $sid) {
+                            if (isset($known[trim(mb_convert_kana($sid, 'as', 'UTF-8'))])) {
+                                $dbSample['match']++;
+                            }
+                        }
+                        if ($action === 'db_setup_save') {
+                            staff_db_settings_save($dbSet);
+                            $messages[] = ["読む先を保存しました（{$dbTable['name']}・{$dbSample['count']}人）。「電子カルテシステムから読み込む」で読み込めます。", 'ok'];
+                        }
+                    }
+                } elseif ($action === 'db_setup_save') {
+                    $messages[] = ['職員ID・氏名・部署の列（部署名を引く表を使うときは、そのコードの列と名称の列も）を選んでください。', 'error'];
+                }
             }
         } catch (Throwable $e) {
             $messages[] = ['電子カルテシステムにつながりません：' . $e->getMessage(), 'error'];
@@ -468,13 +495,15 @@ endif; ?>
 // 読む先の設定。POST で試した内容があればそれを、無ければ保存済みの設定を出す
 $dbSet   = $dbSet ?? staff_db_settings();
 $cfgSql  = trim((string)(staff_db_conf()['sql'] ?? '')) !== '';
-$colOpts = function (string $cur, bool $optional) use (&$dbTable) {
+$opts = function (?array $tbl, string $cur, bool $optional) {
     $o = $optional ? '<option value="">（使わない）</option>' : '<option value="">（選ぶ）</option>';
-    foreach (array_keys($dbTable['columns'] ?? []) as $c) {
-        $o .= '<option value="' . h($c) . '"' . ($c === $cur ? ' selected' : '') . '>' . h($c) . '（' . h($dbTable['columns'][$c]) . '）</option>';
+    foreach ($tbl['columns'] ?? [] as $c => $type) {
+        $o .= '<option value="' . h($c) . '"' . ($c === $cur ? ' selected' : '') . '>' . h($c) . '（' . h($type) . '）</option>';
     }
     return $o;
 };
+$dbTable = $dbTable ?? null;
+$dnTable = $dnTable ?? null;
 ?>
 <h3>読む先の設定（どのテーブルのどの列から読むか）</h3>
 <?php if ($cfgSql): ?>
@@ -484,42 +513,68 @@ $colOpts = function (string $cur, bool $optional) use (&$dbTable) {
   <?= csrf_field() ?>
   <p>
     <label>テーブル <input type="text" name="s[table]" value="<?= h($dbSet['table']) ?>" size="14"></label>
-    <?php if (!empty($dbTable)): ?>
+    <?php if ($dbTable): ?>
       <span class="note"><?= h($dbTable['name']) ?>（<?= count($dbTable['columns']) ?>列）</span>
     <?php else: ?>
-      <span class="note">NEWTONS2.0 のユーザーマスタは Userm です</span>
+      <span class="note">NEWTONS2.0 のユーザーマスタは Userm です（「列を読む」を押すと、ユーザーマスタ定義の列が選ばれた状態で出ます）</span>
     <?php endif; ?>
   </p>
-  <?php if (!empty($dbTable)): ?>
+  <?php if ($dbTable): ?>
   <table class="report">
-    <tr><th>職員ID（電子カルテID）の列</th><td><select name="s[id_col]"><?= $colOpts($dbSet['id_col'], false) ?></select></td></tr>
-    <tr><th>氏名の列</th><td><select name="s[name_col]"><?= $colOpts($dbSet['name_col'], false) ?></select></td></tr>
-    <tr><th>部署の列</th><td><select name="s[dept_col]"><?= $colOpts($dbSet['dept_col'], false) ?></select></td></tr>
-    <tr><th>退職日の列（任意）</th><td><select name="s[retire_col]"><?= $colOpts($dbSet['retire_col'], true) ?></select>
+    <tr><th>職員ID（電子カルテID）の列</th><td><select name="s[id_col]"><?= $opts($dbTable, $dbSet['id_col'], false) ?></select>
+      <span class="note">Userm は Tantocd（コード）</span></td></tr>
+    <tr><th>氏名の列</th><td><select name="s[name_col]"><?= $opts($dbTable, $dbSet['name_col'], false) ?></select>
+      <span class="note">Userm は Tantonam（漢字名称）</span></td></tr>
+    <tr><th>部署の列</th><td><select name="s[dept_col]"><?= $opts($dbTable, $dbSet['dept_col'], false) ?></select>
+      <span class="note">Userm は Busyo（部署コード）</span></td></tr>
+    <tr><th>退職者の印（任意）</th><td><select name="s[flag_col]"><?= $opts($dbTable, $dbSet['flag_col'], true) ?></select>
+      の <input type="text" name="s[flag_pos]" value="<?= h($dbSet['flag_pos']) ?>" size="2"> 文字目が
+      <input type="text" name="s[flag_val]" value="<?= h($dbSet['flag_val']) ?>" size="2"> の人を除く
+      <span class="note">Userm は Yobi の5文字目＝1 が退職者</span></td></tr>
+    <tr><th>退職日の列（任意）</th><td><select name="s[retire_col]"><?= $opts($dbTable, $dbSet['retire_col'], true) ?></select>
       <span class="note">選ぶと、退職日が空・0・今日より後の人だけ読みます</span></td></tr>
-    <tr><th>絞り込み（任意）</th><td><select name="s[filter_col]"><?= $colOpts($dbSet['filter_col'], true) ?></select>
+    <tr><th>絞り込み（任意）</th><td><select name="s[filter_col]"><?= $opts($dbTable, $dbSet['filter_col'], true) ?></select>
       ＝ <input type="text" name="s[filter_val]" value="<?= h($dbSet['filter_val']) ?>" size="12">
       <span class="note">例：施設コードの列 ＝ この病院のコード</span></td></tr>
+    <tr><th>部署名を引く表（任意）</th><td>
+      <input type="text" name="s[dn_table]" value="<?= h($dbSet['dn_table']) ?>" size="14">
+      <?php if ($dnTable): ?>
+        コードの列 <select name="s[dn_code]"><?= $opts($dnTable, $dbSet['dn_code'], false) ?></select>
+        名称の列 <select name="s[dn_name]"><?= $opts($dnTable, $dbSet['dn_name'], false) ?></select><br>
+        絞り込み <select name="s[dn_fcol]"><?= $opts($dnTable, $dbSet['dn_fcol'], true) ?></select>
+        ＝ <input type="text" name="s[dn_fval]" value="<?= h($dbSet['dn_fval']) ?>" size="8">
+      <?php else: ?>
+        <?php foreach (['dn_code', 'dn_name', 'dn_fcol', 'dn_fval'] as $k): ?><input type="hidden" name="s[<?= h($k) ?>]" value="<?= h($dbSet[$k]) ?>"><?php endforeach; ?>
+        <span class="note">部署コードを部署名にする表（名称マスタ Namef など）。表の名前を入れて「列を読む」を押すと、列を選べます</span>
+      <?php endif; ?>
+    </td></tr>
   </table>
   <?php else: ?>
-    <?php foreach (['id_col', 'name_col', 'dept_col', 'retire_col', 'filter_col', 'filter_val'] as $k): ?>
+    <?php foreach (staff_db_setting_keys() as $k): if ($k === 'table') { continue; } ?>
       <input type="hidden" name="s[<?= h($k) ?>]" value="<?= h($dbSet[$k]) ?>">
     <?php endforeach; ?>
   <?php endif; ?>
   <p class="actions">
     <button type="submit" name="action" value="db_setup_try">列を読む・見本を見る</button>
-    <?php if (!empty($dbTable)): ?><button type="submit" name="action" value="db_setup_save" class="primary">この設定を保存</button><?php endif; ?>
+    <?php if ($dbTable): ?><button type="submit" name="action" value="db_setup_save" class="primary">この設定を保存</button><?php endif; ?>
   </p>
   <?php if (!empty($dbSample) && $dbSample['error'] === null): ?>
-    <p>見本（先頭<?= count($dbSample['rows']) ?>行／読める人数 <strong><?= (int)$dbSample['count'] ?>人</strong>）</p>
+    <p>見本（先頭<?= count($dbSample['rows']) ?>行）　読める人数 <strong><?= (int)$dbSample['count'] ?>人</strong>
+      ／退職者として除いた人数 <?= (int)$dbSample['retired'] ?>人
+      ／登録済みの職員と職員IDが一致 <strong><?= (int)$dbSample['match'] ?>人</strong></p>
+    <?php if ($dbSample['count'] > 0 && $dbSample['match'] === 0): ?>
+      <p class="flash flash-warn">登録済みの職員と職員IDが1人も一致しません。電子カルテから開いたときに渡される職員ID（例：105894）と、
+        選んだ職員IDの列の値が同じか確かめてください（違う列なら選び直す）。</p>
+    <?php endif; ?>
     <table class="report">
-      <tr><th>職員ID</th><th>氏名</th><th>部署</th></tr>
-      <?php foreach ($dbSample['rows'] as [$sid, $snm, $sdp]): ?>
-        <tr><td><?= h((string)$sid) ?></td><td><?= h((string)$snm) ?></td><td><?= h((string)$sdp) ?></td></tr>
+      <tr><th>職員ID</th><th>氏名</th><th>部署</th><th>部署コード</th></tr>
+      <?php foreach ($dbSample['rows'] as [$sid, $snm, $sdp, $scd]): ?>
+        <tr><td><?= h((string)$sid) ?></td><td><?= h((string)$snm) ?></td><td><?= h((string)$sdp) ?></td><td><?= h((string)$scd) ?></td></tr>
       <?php endforeach; ?>
     </table>
     <p class="note">職員IDが電子カルテのログインID（数字）、部署が部署名になっているか確かめてから「この設定を保存」を押してください。
-      部署がコード（数字など）でも読み込めます（確認画面の「部署名の対応」でコードごとに入力する画面を選びます）。</p>
+      部署がコードのままでも読み込めます（確認画面の「部署名の対応」でコードごとに入力する画面を選びます）。ただし、当直者（総務・医事・事務）や
+      外来の職員の判定は部署名で行うので、部署名を引く表を設定するのがおすすめです。</p>
   <?php endif; ?>
 </form>
 <?php endif; ?>
