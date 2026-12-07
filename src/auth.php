@@ -283,22 +283,34 @@ const TOUTYOKU_DEPTS = ['gairai', 'byoto', 'kyukyu', 'toutyoku'];
  * 当直者＝職員マスタで電子カルテの部署が総務課・医事課・事務部の職員すべて（toutyoku_emr_dept()）。
  * それに加えて、入力する画面が当直の職員と、役割が当直者の職員。パスワード確認なしで入力できる。
  * 外来（電子カルテ日報の転記 nippo.php）・病棟・救急・当直は当直者が入力する（と医事課・管理者）。
- * 外来（日報転記）・内視鏡室・手術室は外来・手術室（外来・内視鏡室・手術室）の職員が入力する（geka_staff()。2026-12〜。外来は当直者も）。
+ * 外来（日報転記）・内視鏡室・手術室は外来・手術室（外来・内視鏡室・手術室）の職員が入力する（geka_staff()。2026-12〜。外来は当直者が第一）。
+ * 当直者はすべての部署の画面に入力できる（2026-12〜）。
  */
 function can_edit_dept(array $user, string $deptId): bool
 {
+    // 当直者は、すべての部署の画面に入力できる（2026-12〜。各部署が入れていない日の代わりも当直者が入れる）
+    if (is_toutyoku_staff($user)) {
+        return true;
+    }
     // 外来（電子カルテ日報の転記、2026-10〜）・病棟・救急（2026-11〜）は当直者が入力する。その部署の職員は閲覧のみ
     if ($deptId !== 'toutyoku' && in_array($deptId, TOUTYOKU_DEPTS, true)) {
         // 外来（日報転記）は、外来・手術室の職員も入力する（2026-12〜。電子カルテの部署「外来・手術室」）
-        return can_edit_dept($user, 'toutyoku') || ($deptId === 'gairai' && geka_staff($user));
+        return is_ijika($user) || ($deptId === 'gairai' && geka_staff($user));
     }
-    // 医事課・事務課は 2026-10 に当直へ統合した（職員の入力する画面は当直）。残っていた ijika は念のため当直と同じに扱う
     return is_ijika($user)
         || $user['dept_id'] === $deptId
         // 内視鏡室・手術室は、外来・手術室（外来・内視鏡室・手術室をまとめた部署）の職員が入力する（2026-12〜）
-        || (in_array($deptId, ['naishikyo', 'ope'], true) && geka_staff($user))
-        || ($deptId === 'toutyoku' && ($user['dept_id'] === 'ijika' || $user['role'] === 'toutyoku'
-                                      || toutyoku_emr_dept((string)($user['emr_dept'] ?? ''))));
+        || (in_array($deptId, ['naishikyo', 'ope'], true) && geka_staff($user));
+}
+
+/**
+ * 当直者か。入力する画面が当直（医事課・事務課は 2026-10 に当直へ統合。残っていた ijika も同じ）、役割が当直者、
+ * または電子カルテの部署が総務課・医事課・事務部（toutyoku_emr_dept()）。当直者はすべての部署の画面に入力できる。
+ */
+function is_toutyoku_staff(array $user): bool
+{
+    return in_array($user['dept_id'], ['toutyoku', 'ijika'], true) || $user['role'] === 'toutyoku'
+        || toutyoku_emr_dept((string)($user['emr_dept'] ?? ''));
 }
 
 /**
