@@ -324,7 +324,7 @@ function nippo_check(array $v, array $c, string $date): array
             . ($v['gkn_uchi_dock'] + $v['gkn_uchi_kenshin']) . ' と違います';
     }
     // 訪問看護・地域支援が入れた30分以上／以内の内訳と、日報の合計
-    foreach (['houkan' => ['訪問看護（介護）', '訪問看護'], 'houkai' => ['訪問介護', '地域支援']] as $k => [$label, $who]) {
+    foreach (['houkan' => ['訪問看護（介護）', '訪問看護'], 'houkai' => ['訪問介護', '訪問介護']] as $k => [$label, $who]) {
         $r = db_row(
             'SELECT COUNT(*) AS n, SUM(value_num) AS s FROM d_daily_value
               WHERE hizuke = ? AND item_code IN (?, ?) AND value_num IS NOT NULL',

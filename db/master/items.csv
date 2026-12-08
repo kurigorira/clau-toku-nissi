@@ -206,9 +206,9 @@ reg_houshin_kaigo_del,訪問診療（介護） 抹消,zaitaku,zaitaku_svc,在宅
 reg_houshin_iryou,訪問診療（医療） 登録数,zaitaku,zaitaku_svc,在宅サービス登録件数,input,,int,件,2220,1,0,300,,在宅①!O,,last
 reg_houshin_iryou_new,訪問診療（医療） 新規,zaitaku,zaitaku_svc,在宅サービス登録件数,input,,int,件,2230,1,0,100,,在宅①!P,,sum
 reg_houshin_iryou_del,訪問診療（医療） 抹消,zaitaku,zaitaku_svc,在宅サービス登録件数,input,,int,件,2240,1,0,100,,在宅①!Q,,sum
-reg_houkai,訪問介護 登録数,zaitaku,zaitaku_svc,在宅サービス登録件数,input,,int,件,2250,1,0,300,,在宅①!R,,last
-reg_houkai_new,訪問介護 新規,zaitaku,zaitaku_svc,在宅サービス登録件数,input,,int,件,2260,1,0,100,,在宅①!S,,sum
-reg_houkai_del,訪問介護 抹消,zaitaku,zaitaku_svc,在宅サービス登録件数,input,,int,件,2270,1,0,100,,在宅①!T,,sum
+reg_houkai,訪問介護 登録数,houkai,zaitaku_svc,在宅サービス登録件数,input,,int,件,2250,1,0,300,,在宅①!R,,last
+reg_houkai_new,訪問介護 新規,houkai,zaitaku_svc,在宅サービス登録件数,input,,int,件,2260,1,0,100,,在宅①!S,,sum
+reg_houkai_del,訪問介護 抹消,houkai,zaitaku_svc,在宅サービス登録件数,input,,int,件,2270,1,0,100,,在宅①!T,,sum
 reg_hourehab_kaigo,訪問リハ（介護） 登録数,zaitaku,zaitaku_svc,在宅サービス登録件数,input,,int,件,2280,1,0,300,,在宅①!U,,last
 reg_hourehab_kaigo_new,訪問リハ（介護） 新規,zaitaku,zaitaku_svc,在宅サービス登録件数,input,,int,件,2290,1,0,100,,在宅①!V,,sum
 reg_hourehab_kaigo_del,訪問リハ（介護） 抹消,zaitaku,zaitaku_svc,在宅サービス登録件数,input,,int,件,2300,1,0,100,,在宅①!W,,sum
@@ -224,9 +224,9 @@ tsusho,通所リハ,tsushoreha,kaigo,介護保険,input,,int,名,2400,1,0,100,s2
 kaigo_houkan_over30,訪問看護（介護） 30分以上,houkan,kaigo,介護保険,input,,int,件,2410,1,0,100,,在宅②!E,,sum
 kaigo_houkan_under30,訪問看護（介護） 30分以内,houkan,kaigo,介護保険,input,,int,件,2420,1,0,100,,在宅②!F,,sum
 kaigo_houkan_total,訪問看護（介護） 計,houkan,kaigo,介護保険,sum,"kaigo_houkan_over30,kaigo_houkan_under30",int,件,2425,0,,,,,総括の介護「訪問看護」。事業計画の目標（介護 訪問看護）を付ける,sum
-kaigo_houkai_over30,訪問介護 30分以上,zaitaku,kaigo,介護保険,input,,int,件,2430,1,0,100,,在宅②!G,,sum
-kaigo_houkai_under30,訪問介護 30分以内,zaitaku,kaigo,介護保険,input,,int,件,2440,1,0,100,,在宅②!H,,sum
-kaigo_kyotaku,居宅指導,zaitaku,kaigo,介護保険,input,,int,件,2450,1,0,100,s5,在宅②!I,,sum
+kaigo_houkai_over30,訪問介護 30分以上,houkai,kaigo,介護保険,input,,int,件,2430,1,0,100,,在宅②!G,,sum
+kaigo_houkai_under30,訪問介護 30分以内,houkai,kaigo,介護保険,input,,int,件,2440,1,0,100,,在宅②!H,,sum
+kaigo_kyotaku,居宅指導,houkan,kaigo,介護保険,input,,int,件,2450,1,0,100,s5,在宅②!I,,sum
 kaigo_houeiyou,訪問栄養（介護）,eiyou,kaigo,介護保険,input,,int,件,2460,1,0,100,,在宅②!J,,sum
 kaigo_hourehab,訪問リハ（介護）,rehab,kaigo,介護保険,input,,int,件,2470,1,0,100,,在宅②!K,,sum
 kaigo_houyaku,訪問薬剤（介護）,yakuzai,kaigo,介護保険,input,,int,件,2480,1,0,100,,在宅②!L,,sum
@@ -241,7 +241,7 @@ iryou_hourehab_tani,訪問リハ（医療） 単位数,rehab,iryou,医療保険,
 iryou_houyaku,訪問薬剤（医療）,yakuzai,iryou,医療保険,input,,int,件,2560,1,0,100,,在宅②!U,,sum
 iryou_shoukei,医療保険 小計,toutyoku,iryou,医療保険,sum,"iryou_houkan,iryou_houshin,iryou_oushin,iryou_houeiyou,iryou_hourehab_jin,iryou_houyaku",int,件,2570,0,,,,在宅②!V,,sum
 houkan_total,訪問看護 計,houkan,iryou,医療保険,sum,"kaigo_houkan_over30,kaigo_houkan_under30,iryou_houkan",int,件,2580,0,,,s6,,病院日誌の訪問看護はこの合計,sum
-houkai_total,訪問介護 計,zaitaku,iryou,医療保険,sum,"kaigo_houkai_over30,kaigo_houkai_under30",int,件,2590,0,,,s7,,,sum
+houkai_total,訪問介護 計,houkai,iryou,医療保険,sum,"kaigo_houkai_over30,kaigo_houkai_under30",int,件,2590,0,,,s7,,,sum
 hourehab_total,訪問リハ 計,rehab,iryou,医療保険,sum,"kaigo_hourehab,iryou_hourehab_jin",int,件,2600,0,,,s8,,,sum
 houeiyou_total,訪問栄養 計,eiyou,iryou,医療保険,sum,"kaigo_houeiyou,iryou_houeiyou",int,件,2610,0,,,s9,,,sum
 houyaku_total,訪問薬剤 計,yakuzai,iryou,医療保険,sum,"kaigo_houyaku,iryou_houyaku",int,件,2620,0,,,s10,,,sum

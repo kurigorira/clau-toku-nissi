@@ -357,7 +357,7 @@ function emr_dept_guess(string $emrName, array $depts): string
     // 先に当たったものを使う（「医師事務支援課」を事務課にしないよう、医師事務は事務より先）
     $rules = [
         '医師事務' => DEPT_VIEW_ONLY, '秘書' => DEPT_VIEW_ONLY,
-        '通所' => 'tsushoreha', '訪問看護' => 'houkan',   // 2026-11 に当直から分けた部署（「リハビリ」「訪問」より先）
+        '通所' => 'tsushoreha', '訪問看護' => 'houkan', '訪問介護' => 'houkai', 'ヘルパー' => 'houkai',   // 当直・地域支援から分けた部署（「リハビリ」「訪問」より先）
         '病棟' => 'byoto', '薬剤' => 'yakuzai', '栄養' => 'eiyou', 'リハビリ' => 'rehab', '放射線' => 'housha',
         '検査' => 'kensa', '臨床工学' => 'touseki', '透析' => 'touseki', '手術' => 'ope',
         '外来' => DEPT_VIEW_ONLY,   // 外来の日報転記は当直者が入力する（外来の職員は閲覧のみ）
