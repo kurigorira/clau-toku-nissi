@@ -63,10 +63,10 @@ walkin4,時間外ウォークイン 区分4,kyukyu,walkin,時間外ウォーク�
 walkin4_nyuin,時間外ウォークイン 区分4 うち入院,kyukyu,walkin,時間外ウォークイン,input,,int,名,670,1,0,200,,⑨!Q,,sum
 walkin_total,時間外ウォークイン 合計,kyukyu,walkin,時間外ウォークイン,sum,"walkin1,walkin2,walkin3,walkin4",int,名,680,0,,,,⑨!S,,sum
 walkin_nyuin_total,時間外ウォークイン うち入院 合計,kyukyu,walkin,時間外ウォークイン,sum,"walkin1_nyuin,walkin2_nyuin,walkin3_nyuin,walkin4_nyuin",int,名,690,0,,,,⑨!U,,sum
-dock_ninzu,人間ドック 人数,dock,dock,人間ドック・健康診断,sum,"gr_dock_s0008,gr_dock_am,gr_dock_pm,gr_dock_night,gr_dock_s2024",int,人,700,0,,,,③!C / ①!M,電子カルテ日報のドック行の合計,sum
-dock_kensu,人間ドック 件数,dock,dock,人間ドック・健康診断,input,,int,人,710,1,0,300,s11,③!E,,sum
-kenshin_ninzu,健康診断 人数,dock,dock,人間ドック・健康診断,sum,"gr_kenshin_s0008,gr_kenshin_am,gr_kenshin_pm,gr_kenshin_night,gr_kenshin_s2024",int,人,720,0,,,,③!G / ①!O,電子カルテ日報の健診行の合計,sum
-kenshin_kensu,健康診断 件数,dock,dock,人間ドック・健康診断,input,,int,人,730,1,0,500,s12,③!I,,sum
+dock_ninzu,人間ドック 人数,dock,dock,人間ドック,input,,int,人,715,1,0,300,,③!C / ①!M,健診センターが入力（2026-12〜）。2026-12-14 までは電子カルテ日報の再掲（ドック）の合計を移した,sum
+dock_kensu,人間ドック 件数,dock,dock,人間ドック,input,,int,件,710,1,0,300,s11,③!E,,sum
+kenshin_ninzu,健康診断 人数,dock,kenshin,健康診断,input,,int,人,705,1,0,500,,③!G / ①!O,健診センターが入力（2026-12〜）。2026-12-14 までは電子カルテ日報の再掲（健診）の合計を移した,sum
+kenshin_kensu,健康診断 件数,dock,kenshin,健康診断,input,,int,件,700,1,0,500,s12,③!I,,sum
 egd_nyuin,EGD 入院,naishikyo,naishikyo,内視鏡,input,,int,件,800,1,0,100,,③!K,,sum
 egd_gairai,EGD 外来,naishikyo,naishikyo,内視鏡,input,,int,件,810,1,0,100,,③!L,,sum
 egd_total,EGD 入＋外,naishikyo,naishikyo,内視鏡,sum,"egd_nyuin,egd_gairai",int,件,820,0,,,k14,③!M,病院日誌のＥＧＤはこの合計,sum
@@ -152,9 +152,9 @@ ope_name3,術名③,ope,ope_name,術名,input,,text,,1930,0,,,j3,,,sum
 ope_name4,術名④,ope,ope_name,術名,input,,text,,1940,0,,,j4,,,sum
 ope_name5,術名⑤,ope,ope_name,術名,input,,text,,1950,0,,,j5,,,sum
 ope_name6,術名⑥,ope,ope_name,術名,input,,text,,1960,0,,,j6,,,sum
-shoshin,初診,toutyoku,shoshin,初診（紹介率の分母）,input,,int,名,3450,1,0,200,,⑦!P,紹介率の分母,sum
-gaikyuushin6,外休深6歳未満,toutyoku,shoshin,初診（紹介率の分母）,input,,int,名,3460,1,0,100,,⑦!R,,sum
-shoukai,紹介患者数,iryorenkei,shoukai,紹介,input,,int,名,2090,1,0,100,,⑦!T,紹介率の分子。医療連携室が入力（2026-11〜）,sum
+shoshin,初診,toutyoku,shoshin,初診・紹介（紹介率）,input,,int,名,3450,1,0,200,,⑦!P,紹介率の分母,sum
+gaikyuushin6,外休深6歳未満,toutyoku,shoshin,初診・紹介（紹介率）,input,,int,名,3460,1,0,100,,⑦!R,,sum
+shoukai,紹介患者数,toutyoku,shoshin,初診・紹介（紹介率）,input,,int,名,3470,1,0,100,,⑦!T,紹介率の分子。当直者が入力（2026-12〜。それまでは医療連携室）,sum
 renkei_byoin,病院訪問,renkei,renkei,医療連携（病院日誌）,sum,"msw_houmon_byoin,msw_houmon_shinryo,kenshin_houmon_byoin,kenshin_houmon_shinryo,soumu_houmon_byoin,soumu_houmon_shinryo,renkei_byoin_ikou",int,件,2030,0,,,,,病院日誌の医療連携欄。病院訪問＝MSW・健診センター・事務の「病院」＋「診療所」,sum
 renkei_other,その他訪問,renkei,renkei,医療連携（病院日誌）,sum,"msw_houmon_nyusho,msw_houmon_kobetsu,kenshin_houmon_nyusho,kenshin_houmon_kigyo,kenshin_houmon_dantai,kenshin_houmon_kobetsu,soumu_houmon_shoubou,soumu_houmon_nyusho,soumu_houmon_kaigo,soumu_houmon_kyotaku,soumu_houmon_kigyo,soumu_houmon_dantai,soumu_houmon_kobetsu,renkei_other_ikou",int,件,2040,0,,,,,病院日誌の医療連携欄。その他訪問＝病院・診療所以外の訪問（入所施設・介護施設・居宅支援・企業・団体・個別・消防署）,sum
 renkei_kouza,健康講座,renkei,renkei,医療連携（病院日誌）,sum,"kouza_innai,kouza_ingai,renkei_kouza_ikou",int,件,2050,0,,,,,病院日誌の医療連携欄。健康講座＝院内＋院外,sum
@@ -455,11 +455,13 @@ gr_dock_am,再掲 ドック 午前,gairai,nippo_saikei,日報 再掲,input,,int,
 gr_dock_pm,再掲 ドック 午後,gairai,nippo_saikei,日報 再掲,input,,int,名,4480,1,0,500,,,,sum
 gr_dock_night,再掲 ドック 夜間,gairai,nippo_saikei,日報 再掲,input,,int,名,4490,1,0,500,,,,sum
 gr_dock_s2024,再掲 ドック 20〜24,gairai,nippo_saikei,日報 再掲,input,,int,名,4500,1,0,500,,,,sum
+dock_nippo,再掲 ドック 計（日報）,gairai,nippo_saikei,日報 再掲,sum,"gr_dock_s0008,gr_dock_am,gr_dock_pm,gr_dock_night,gr_dock_s2024",int,名,4505,0,,,,,外来患者数（医科合計からドック・健診を引く）の計算用。報告の人数は健診センターの入力（dock_ninzu）,sum
 gr_kenshin_s0008,再掲 健診 00〜08,gairai,nippo_saikei,日報 再掲,input,,int,名,4510,1,0,500,,,,sum
 gr_kenshin_am,再掲 健診 午前,gairai,nippo_saikei,日報 再掲,input,,int,名,4520,1,0,500,,,,sum
 gr_kenshin_pm,再掲 健診 午後,gairai,nippo_saikei,日報 再掲,input,,int,名,4530,1,0,500,,,,sum
 gr_kenshin_night,再掲 健診 夜間,gairai,nippo_saikei,日報 再掲,input,,int,名,4540,1,0,500,,,,sum
 gr_kenshin_s2024,再掲 健診 20〜24,gairai,nippo_saikei,日報 再掲,input,,int,名,4550,1,0,500,,,,sum
+kenshin_nippo,再掲 健診 計（日報）,gairai,nippo_saikei,日報 再掲,sum,"gr_kenshin_s0008,gr_kenshin_am,gr_kenshin_pm,gr_kenshin_night,gr_kenshin_s2024",int,名,4555,0,,,,,外来患者数の計算用。報告の人数は健診センターの入力（kenshin_ninzu）,sum
 gr_houshin_s0008,再掲 訪問診療科 00〜08,gairai,nippo_saikei,日報 再掲,input,,int,名,4560,1,0,500,,,,sum
 gr_houshin_am,再掲 訪問診療科 午前,gairai,nippo_saikei,日報 再掲,input,,int,名,4570,1,0,500,,,,sum
 gr_houshin_pm,再掲 訪問診療科 午後,gairai,nippo_saikei,日報 再掲,input,,int,名,4580,1,0,500,,,,sum
@@ -504,7 +506,7 @@ bk5_jinzo,入院 5F 腎臓内科,gairai,nippo_nyuin,日報 入院 科別内訳,i
 bk5_hifu,入院 5F 皮膚科,gairai,nippo_nyuin,日報 入院 科別内訳,input,,int,名,4970,1,0,60,,,,sum
 bk5_shoni,入院 5F 小児科,gairai,nippo_nyuin,日報 入院 科別内訳,input,,int,名,4980,1,0,60,,,,sum
 gr_houshin_total,訪問診療科 計,gairai,nippo_saikei,日報 再掲,sum,"gr_houshin_s0008,gr_houshin_am,gr_houshin_pm,gr_houshin_night,gr_houshin_s2024",int,名,4990,0,,,,,,sum
-gairai_ippan,外来患者数（ドック・健診・訪問診療科を除く）,gairai,gairai_cnt,外来患者数,func,diff:gairai_total-dock_ninzu-kenshin_ninzu-gr_houshin_total,int,名,5000,0,,,,①!C,医事統計表①の外来患者数。日報の医科合計からドック・健診・訪問診療科を引いた数（9/24は266−18−18−2＝228）,sum
+gairai_ippan,外来患者数（ドック・健診・訪問診療科を除く）,gairai,gairai_cnt,外来患者数,func,diff:gairai_total-dock_nippo-kenshin_nippo-gr_houshin_total,int,名,5000,0,,,,①!C,医事統計表①の外来患者数。日報の医科合計からドック・健診・訪問診療科を引いた数（9/24は266−18−18−2＝228）,sum
 gairai_soukatsu_total,外来合計（総括）,gairai,gairai_cnt,外来患者数,sum,"gairai_ippan,iryou_houkan,iryou_houshin,iryou_hourehab_jin,dock_ninzu,kenshin_ninzu",int,名,5005,0,,,,,総括の「外来合計」。事業計画の外来の合計と同じ＝一般外来＋在宅医療（訪問看護・訪問診療・訪問リハ）＋ドック＋健診。目標は元の項目の目標の合計,sum
 kaigo_nippo_total,介護 合計（日報）,gairai,nippo_kaigo,日報 介護,sum,"tsusho,nippo_kaigo_houkan,nippo_kaigo_houkai,kaigo_hourehab,kaigo_houeiyou,kaigo_houyaku,kaigo_kyotaku",int,件,5010,0,,,,①!AD,,sum
 iryou_kaigo_total,医療介護合計,gairai,nippo_kaigo,日報 介護,sum,"gairai_total,kaigo_nippo_total",int,名,5020,0,,,,①!AF,外来総合計（医療＋介護）,sum

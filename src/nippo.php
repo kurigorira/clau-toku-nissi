@@ -336,6 +336,18 @@ function nippo_check(array $v, array $c, string $date): array
         }
     }
 
+    // 健診センターが入力した人数（健診・人間ドック。2026-12〜）と、日報の再掲
+    foreach (['dock' => '人間ドック', 'kenshin' => '健康診断'] as $k => $label) {
+        $row = 0;
+        foreach ($slots as $s => $_) {
+            $row += $v["gr_{$k}_{$s}"];
+        }
+        $in = db_row('SELECT value_num FROM d_daily_value WHERE hizuke = ? AND item_code = ? AND value_num IS NOT NULL', [$date, "{$k}_ninzu"]);
+        if ($in && (int)$in['value_num'] !== $row) {
+            $warnings[] = "{$label}：健診センターが入力した人数 " . (int)$in['value_num'] . " が、日報の再掲 {$row} と違います";
+        }
+    }
+
     return ['errors' => $errors, 'warnings' => $warnings];
 }
 

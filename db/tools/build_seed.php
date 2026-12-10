@@ -71,6 +71,8 @@ $moves  = is_file("$masterDir/dept_moves.csv") ? read_csv("$masterDir/dept_moves
 $splits = is_file("$masterDir/dept_splits.csv") ? read_csv("$masterDir/dept_splits.csv") : [];
 // 入力の項目を合算にしたとき、それまでの入力値を移す先（無ければ空）
 $valMoves = is_file("$masterDir/values_moved.csv") ? read_csv("$masterDir/values_moved.csv") : [];
+// 合算だった項目を入力の項目にしたとき、それより前の日の値を元の項目の合計で入れておく（過去の統計を変えないため）
+$valFills = is_file("$masterDir/values_filled.csv") ? read_csv("$masterDir/values_filled.csv") : [];
 // 削除した項目（入力済みの値・目標値も消す。無ければ空）
 $removed = is_file("$masterDir/items_removed.csv") ? read_csv("$masterDir/items_removed.csv") : [];
 
@@ -154,6 +156,20 @@ foreach ($valMoves as $vm) {
         if ($it['item_code'] === $vm['from'] && $it['calc_type'] === 'input') {
             $errors[] = "values_moved.csv: '{$vm['from']}' はまだ入力の項目です（合算・計算にした項目だけを書く）";
         }
+    }
+}
+$itemByCode = array_column($items, null, 'item_code');
+foreach ($valFills as $vf) {
+    if (($itemByCode[$vf['to']]['calc_type'] ?? '') !== 'input') {
+        $errors[] = "values_filled.csv: '{$vf['to']}' は入力の項目ではありません";
+    }
+    foreach (explode('+', $vf['from']) as $fc) {
+        if (!isset($itemByCode[trim($fc)])) {
+            $errors[] = "values_filled.csv: 元の項目 '{$fc}' が items.csv にありません";
+        }
+    }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$vf['before'])) {
+        $errors[] = "values_filled.csv: before は YYYY-MM-DD で書く（{$vf['to']}）";
     }
 }
 foreach ($removed as $rm) {
@@ -245,6 +261,19 @@ if ($valMoves) {
     $sql[] = '-- 合算にした項目の、それまでの入力値を移す（db/master/values_moved.csv）';
     foreach ($valMoves as $vm) {
         $sql[] = 'UPDATE d_daily_value SET item_code = ' . q($vm['to']) . ' WHERE item_code = ' . q($vm['from']) . ';';
+    }
+}
+if ($valFills) {
+    // before より前の日で、まだ値の無い日だけ入れる（入力済みの値は変えない）。何度流しても同じ
+    $sql[] = '';
+    $sql[] = '-- 合算だった項目を入力にしたので、それより前の日の値を元の項目の合計で入れる（db/master/values_filled.csv）';
+    foreach ($valFills as $vf) {
+        $from = implode(',', array_map(fn($c) => q(trim($c)), explode('+', $vf['from'])));
+        $sql[] = 'INSERT INTO d_daily_value (hizuke, item_code, value_num, created_by, created_at, updated_by, updated_at)'
+            . ' SELECT v.hizuke, ' . q($vf['to']) . ", SUM(v.value_num), 'migration', CURRENT_TIMESTAMP, 'migration', CURRENT_TIMESTAMP"
+            . " FROM d_daily_value v WHERE v.item_code IN ({$from}) AND v.value_num IS NOT NULL AND v.hizuke < " . q($vf['before'])
+            . ' AND v.hizuke NOT IN (SELECT t.hizuke FROM (SELECT hizuke FROM d_daily_value WHERE item_code = ' . q($vf['to']) . ') t)'
+            . ' GROUP BY v.hizuke;';
     }
 }
 if ($removed) {
