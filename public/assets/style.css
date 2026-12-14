@@ -337,3 +337,6 @@ button.primary { background: #2c5578; color: #fff; border: 1px solid #234763; fo
 .toukei-sub { margin: 14px 0 4px; font-size: 15px; }
 .toukei-extra { margin: 4px 0; font-size: 13px; }
 .toukei-formula { margin: 0 0 2px; text-align: right; font-size: 13px; }
+
+/* 入力画面のボタンの上の案内（空欄の必須項目の数。途中は一時保存、最後の項目を入れた人が提出） */
+.entry-guide { margin: 10px 0 4px; padding: 6px 10px; background: #fff8e1; border: 1px solid #f0d58a; border-radius: 4px; font-size: 13px; }

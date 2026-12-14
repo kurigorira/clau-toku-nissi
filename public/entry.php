@@ -67,6 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $entries = dept_entries($date, $deptId);
+// まだ空いている必須の項目（数字の項目はすべて必須）。途中は一時保存、最後の項目を入れた人が提出する
+$missing = entry_status($date, $date)[$date][$deptId]['missing'] ?? [];
 $last    = last_update_of_dept($date, $deptId);
 
 
@@ -109,6 +111,13 @@ page_header($dept['dept_name'] . '　入力', $user);
   <?php entry_form_fields($deptId, $date, $entries, $locked); ?>
 
   <?php if (!$locked): ?>
+  <p class="entry-guide">
+    <?php if ($missing): ?>
+      まだ空欄の必須項目が <strong><?= count($missing) ?>件</strong> あります。途中までなら「一時保存」、<strong>最後の項目を入れた人が「提出する」</strong>を押してください（0件は 0 を入れます）。
+    <?php else: ?>
+      必須の項目はすべて入っています。「<strong>提出する</strong>」を押してください。
+    <?php endif; ?>
+  </p>
   <p class="actions">
     <button type="submit" name="action" value="save">一時保存</button>
     <button type="submit" name="action" value="submit" class="primary">提出する</button>

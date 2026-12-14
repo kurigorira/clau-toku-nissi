@@ -300,7 +300,9 @@ function can_edit_dept(array $user, string $deptId): bool
     return is_ijika($user)
         || $user['dept_id'] === $deptId
         // 内視鏡室・手術室は、外来・手術室（外来・内視鏡室・手術室をまとめた部署）の職員が入力する（2026-12〜）
-        || (in_array($deptId, ['naishikyo', 'ope'], true) && geka_staff($user));
+        || (in_array($deptId, ['naishikyo', 'ope'], true) && geka_staff($user))
+        // 地域支援は、地域支援と訪問介護のスタッフ全員が入力する（2026-12〜）
+        || ($deptId === 'zaitaku' && zaitaku_staff($user));
 }
 
 /**
@@ -343,6 +345,24 @@ function geka_staff(array $user): bool
     }
     $n = preg_replace('/\s+/u', '', mb_convert_kana((string)($user['emr_dept'] ?? ''), 'asKV', 'UTF-8'));
     foreach (['外来', '内視鏡', '手術'] as $w) {
+        if ($n !== '' && mb_strpos($n, $w) !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * 地域支援・訪問介護のスタッフか。入力する画面が地域支援、または電子カルテの部署名に「地域支援」「訪問介護」「ヘルパー」を含む職員。
+ * 地域支援の画面（在宅登録・訪問介護など）を入力する（2026-12〜）。
+ */
+function zaitaku_staff(array $user): bool
+{
+    if ($user['dept_id'] === 'zaitaku') {
+        return true;
+    }
+    $n = preg_replace('/\s+/u', '', mb_convert_kana((string)($user['emr_dept'] ?? ''), 'asKV', 'UTF-8'));
+    foreach (['地域支援', '訪問介護', 'ヘルパー'] as $w) {
         if ($n !== '' && mb_strpos($n, $w) !== false) {
             return true;
         }
