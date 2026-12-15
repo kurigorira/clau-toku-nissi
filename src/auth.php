@@ -274,7 +274,7 @@ function can_elevate(array $user): bool
 }
 
 /** 当直者が記載する部署（外来＝日報転記・病棟・救急・当直）。入力状況ボードの案内にも使う。 */
-const TOUTYOKU_DEPTS = ['gairai', 'byoto', 'kyukyu', 'toutyoku'];
+const TOUTYOKU_DEPTS = ['gairai', 'byoto', 'kyukyu', 'toutyoku', 'naishikyo', 'ope'];   // 内視鏡室・手術室も（2026-12〜）
 
 /**
  * その部署の入力ができるか。
@@ -283,7 +283,7 @@ const TOUTYOKU_DEPTS = ['gairai', 'byoto', 'kyukyu', 'toutyoku'];
  * 当直者＝職員マスタで電子カルテの部署が総務課・医事課・事務部の職員すべて（toutyoku_emr_dept()）。
  * それに加えて、入力する画面が当直の職員と、役割が当直者の職員。パスワード確認なしで入力できる。
  * 外来（電子カルテ日報の転記 nippo.php）・病棟・救急・当直は当直者が入力する（と医事課・管理者）。
- * 外来（日報転記）・内視鏡室・手術室は外来・手術室（外来・内視鏡室・手術室）の職員が入力する（geka_staff()。2026-12〜。外来は当直者が第一）。
+ * 内視鏡室・手術室も当直者が入力する（2026-12〜。外来・手術室のスタッフが記載する項目はなくなった。その部署の職員は閲覧のみ）。
  * 当直者はすべての部署の画面に入力できる（2026-12〜）。
  */
 function can_edit_dept(array $user, string $deptId): bool
@@ -292,15 +292,12 @@ function can_edit_dept(array $user, string $deptId): bool
     if (is_toutyoku_staff($user)) {
         return true;
     }
-    // 外来（電子カルテ日報の転記、2026-10〜）・病棟・救急（2026-11〜）は当直者が入力する。その部署の職員は閲覧のみ
+    // 外来（電子カルテ日報の転記、2026-10〜）・病棟・救急（2026-11〜）・内視鏡室・手術室（2026-12〜）は当直者が入力する。その部署の職員は閲覧のみ
     if ($deptId !== 'toutyoku' && in_array($deptId, TOUTYOKU_DEPTS, true)) {
-        // 外来（日報転記）は、外来・手術室の職員も入力する（2026-12〜。電子カルテの部署「外来・手術室」）
-        return is_ijika($user) || ($deptId === 'gairai' && geka_staff($user));
+        return is_ijika($user);
     }
     return is_ijika($user)
         || $user['dept_id'] === $deptId
-        // 内視鏡室・手術室は、外来・手術室（外来・内視鏡室・手術室をまとめた部署）の職員が入力する（2026-12〜）
-        || (in_array($deptId, ['naishikyo', 'ope'], true) && geka_staff($user))
         // 地域支援は、地域支援と訪問介護のスタッフ全員が入力する（2026-12〜）
         || ($deptId === 'zaitaku' && zaitaku_staff($user));
 }
@@ -327,25 +324,6 @@ function toutyoku_emr_dept(string $emrDept): bool
     }
     foreach (['総務', '医事', '事務'] as $w) {
         if (mb_strpos($n, $w) !== false) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/**
- * 外来・手術室の職員か。部署としては 外来・内視鏡室・手術室 がまとめて「外来・手術室」（2026-12〜）。
- * 入力する画面が外来・内視鏡室・手術室のどれか、または電子カルテの部署名に「外来」「内視鏡」「手術」を含む職員。
- * 内視鏡室・手術室の両方の画面を入力する（外来の日報転記は当直者が入力する）。
- */
-function geka_staff(array $user): bool
-{
-    if (in_array($user['dept_id'], ['gairai', 'naishikyo', 'ope'], true)) {
-        return true;
-    }
-    $n = preg_replace('/\s+/u', '', mb_convert_kana((string)($user['emr_dept'] ?? ''), 'asKV', 'UTF-8'));
-    foreach (['外来', '内視鏡', '手術'] as $w) {
-        if ($n !== '' && mb_strpos($n, $w) !== false) {
             return true;
         }
     }

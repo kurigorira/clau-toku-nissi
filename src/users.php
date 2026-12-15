@@ -359,14 +359,14 @@ function emr_dept_guess(string $emrName, array $depts): string
         '医師事務' => DEPT_VIEW_ONLY, '秘書' => DEPT_VIEW_ONLY,
         '通所' => 'tsushoreha', '訪問看護' => 'houkan', '訪問介護' => 'zaitaku', 'ヘルパー' => 'zaitaku',   // 当直から分けた部署・訪問介護は地域支援（「リハビリ」「訪問」より先）
         '病棟' => 'byoto', '薬剤' => 'yakuzai', '栄養' => 'eiyou', 'リハビリ' => 'rehab', '放射線' => 'housha',
-        '検査' => 'kensa', '臨床工学' => 'touseki', '透析' => 'touseki', '手術' => 'ope',
+        '検査' => 'kensa', '臨床工学' => 'touseki', '透析' => 'touseki', '手術' => DEPT_VIEW_ONLY,
         '外来' => DEPT_VIEW_ONLY,   // 外来の日報転記は当直者が入力する（外来の職員は閲覧のみ）
         '医事' => 'toutyoku', '事務' => 'toutyoku',   // 医事課・事務課は当直に統合した
         '総務' => 'renkei',   // 総務課（部署IDは renkei。旧 地域医療連携室）
         '地域医療連携' => 'iryorenkei', '連携' => 'iryorenkei', '医療福祉相談' => 'iryorenkei', 'MSW' => 'iryorenkei', 'ソーシャル' => 'iryorenkei',   // 医療連携室（2026-11 新設）
         '施設' => DEPT_VIEW_ONLY,
         '健康管理' => 'dock', '健診' => 'dock', 'ドック' => 'dock', '訪問' => 'zaitaku', '地域支援' => 'zaitaku',   // 地域支援（旧 在宅部門）
-        '診療情報' => 'shinjo', '内視鏡' => 'naishikyo', '救急' => 'kyukyu', '感染' => 'kensa',   // 感染対策室は検査科に統合（コロナ対策は検査科の画面）
+        '診療情報' => 'shinjo', '内視鏡' => DEPT_VIEW_ONLY, '救急' => 'kyukyu', '感染' => 'kensa',   // 感染対策室は検査科に統合（コロナ対策は検査科の画面）
     ];
     foreach ($rules as $word => $id) {
         if (mb_strpos($n, $word) !== false && ($id === DEPT_VIEW_ONLY || isset($depts[$id]))) {
