@@ -1,0 +1,3 @@
+to,from,before,note
+dock_ninzu,gr_dock_s0008+gr_dock_am+gr_dock_pm+gr_dock_night+gr_dock_s2024,2026-12-15,人間ドック 人数を健診センターの入力にした（2026-12）。それより前の日は電子カルテ日報の再掲（ドック）の合計を入れておく
+kenshin_ninzu,gr_kenshin_s0008+gr_kenshin_am+gr_kenshin_pm+gr_kenshin_night+gr_kenshin_s2024,2026-12-15,健康診断 人数（同上。再掲（健診）の合計）
