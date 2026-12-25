@@ -9,6 +9,7 @@ require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/repository.php';
 require_once __DIR__ . '/../src/calc.php';
 require_once __DIR__ . '/../src/entry_form.php';
+require_once __DIR__ . '/../src/nippo.php';
 
 $user = require_login();
 
@@ -103,6 +104,9 @@ page_header($dept['dept_name'] . '　入力', $user);
   </p>
 <?php endif; ?>
 
+<?php if ($deptId === 'dock'): foreach (nippo_kenshin_diff($date) as $w): ?>
+  <p class="flash flash-warn"><?= h($w) ?>。日報の健診科の行と見比べてください（このままでも提出できます）。</p>
+<?php endforeach; endif; ?>
 <form method="post" class="entry-form">
   <?= csrf_field() ?>
   <input type="hidden" name="hizuke" value="<?= h($date) ?>">

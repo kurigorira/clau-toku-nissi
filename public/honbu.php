@@ -8,6 +8,7 @@
 require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/report.php';
 require_once __DIR__ . '/../src/honbu.php';
+require_once __DIR__ . '/../src/nippo.php';
 
 $user = require_login();   // ログインした人なら誰でも見られる
 
@@ -80,6 +81,7 @@ $nextLink = date('Y-m-d', strtotime("$date +1 day"));
 <h1 class="hb-title">本部報告（日報）<span class="hb-date">日付：<?= h(date('Y/m/d', strtotime($date))) ?>（<?= h(youbi($date)) ?>）
   累計は <?= h(date('n/j', strtotime($first))) ?>〜<?= h(date('n/j', strtotime($date))) ?></span></h1>
 
+<?php if (($ksNote = nippo_kenshin_missing_note($first, $date)) !== ''): ?><p class="hb-note nf-warn">※<?= h($ksNote) ?></p><?php endif; ?>
 <table class="hb-cols"><tr>
   <td><?php honbu_table('患者数項目名', honbu_patients(), $day, $cum, $prev, true); ?></td>
   <td>

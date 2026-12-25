@@ -163,7 +163,7 @@ foreach ($valFills as $vf) {
     if (($itemByCode[$vf['to']]['calc_type'] ?? '') !== 'input') {
         $errors[] = "values_filled.csv: '{$vf['to']}' は入力の項目ではありません";
     }
-    foreach (explode('+', $vf['from']) as $fc) {
+    foreach (explode('+', str_replace('-', '+', $vf['from'])) as $fc) {
         if (!isset($itemByCode[trim($fc)])) {
             $errors[] = "values_filled.csv: 元の項目 '{$fc}' が items.csv にありません";
         }
@@ -268,12 +268,18 @@ if ($valFills) {
     $sql[] = '';
     $sql[] = '-- 合算だった項目を入力にしたので、それより前の日の値を元の項目の合計で入れる（db/master/values_filled.csv）';
     foreach ($valFills as $vf) {
-        $from = implode(',', array_map(fn($c) => q(trim($c)), explode('+', $vf['from'])));
+        // from は「A+B」（合計）か「A+B-C-D」（A＋B から C・D を引く。A・B のどれかがある日だけ）
+        $parts = explode('-', $vf['from']);
+        $plus  = implode(',', array_map(fn($c) => q(trim($c)), explode('+', array_shift($parts))));
+        $minus = implode(',', array_map(fn($c) => q(trim($c)), $parts));
+        $from  = $plus . ($minus === '' ? '' : ',' . $minus);
+        $value = $minus === '' ? 'v.value_num' : "CASE WHEN v.item_code IN ({$minus}) THEN -v.value_num ELSE v.value_num END";
+        $have  = $minus === '' ? '' : " HAVING SUM(CASE WHEN v.item_code IN ({$plus}) THEN 1 ELSE 0 END) > 0";
         $sql[] = 'INSERT INTO d_daily_value (hizuke, item_code, value_num, created_by, created_at, updated_by, updated_at)'
-            . ' SELECT v.hizuke, ' . q($vf['to']) . ", SUM(v.value_num), 'migration', CURRENT_TIMESTAMP, 'migration', CURRENT_TIMESTAMP"
+            . ' SELECT v.hizuke, ' . q($vf['to']) . ", SUM({$value}), 'migration', CURRENT_TIMESTAMP, 'migration', CURRENT_TIMESTAMP"
             . " FROM d_daily_value v WHERE v.item_code IN ({$from}) AND v.value_num IS NOT NULL AND v.hizuke < " . q($vf['before'])
             . ' AND v.hizuke NOT IN (SELECT t.hizuke FROM (SELECT hizuke FROM d_daily_value WHERE item_code = ' . q($vf['to']) . ') t)'
-            . ' GROUP BY v.hizuke;';
+            . ' GROUP BY v.hizuke' . $have . ';';
     }
 }
 if ($removed) {

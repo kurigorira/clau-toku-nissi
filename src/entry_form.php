@@ -63,6 +63,27 @@ function entry_form_has_input(string $deptId, array $post): bool
     return $deptId === 'byoto' && is_array($post['tokki'] ?? null) && tokki_normalize($post['tokki']) !== [];
 }
 
+/** 健診センターの「外来患者数（健診科）」。時間帯ごとに患者数と新患を横に並べる。 */
+function entry_form_kenshin(array $items, array $entries, bool $locked): void
+{
+    $slots = ['am' => '午前（8:00〜12:00）', 'pm' => '午後（12:00〜17:00）', 'night' => '夜間（17:00〜20:00）',
+              's2024' => '時間外（20:00〜24:00）', 's0008' => '時間外（0:00〜8:00）'];
+    ?>
+      <p class="note">外来患者数のうち健診科の分です。電子カルテの「外来患者数（科別）日報」の<strong>健診科の行</strong>と同じ数（院内で受けた人。院外健診は含めない）を入れます。
+        新患は患者数の内数です。0人の時間帯は 0 を入れます。病院日誌・本部報告の外来患者数と新患に入ります。</p>
+      <table class="entry-table kenshin-gairai">
+        <tr><th></th><td>患者数</td><td>新患</td></tr>
+        <?php foreach ($slots as $s => $label): ?>
+        <tr><th class="req"><?= h($label) ?></th>
+          <?php foreach (['gk', 'gkn'] as $pre): $code = "{$pre}_kenshin_{$s}"; if (!isset($items[$code])) { continue; } ?>
+          <td><input type="text" inputmode="numeric" name="v[<?= h($code) ?>]" value="<?= h(num_plain($entries[$code]['value_num'] ?? null)) ?>"
+                     size="6" class="num" title="<?= h($items[$code]['item_name']) ?>"<?= $locked ? ' readonly' : '' ?>><span class="unit"><?= h($items[$code]['unit']) ?></span></td>
+          <?php endforeach; ?></tr>
+        <?php endforeach; ?>
+      </table>
+<?php
+}
+
 /** その部署の入力欄を出す（項目の枠ごと。病棟は定数超過報告の枠も）。 */
 function entry_form_fields(string $deptId, string $date, array $entries, bool $locked): void
 {
@@ -76,6 +97,7 @@ function entry_form_fields(string $deptId, string $date, array $entries, bool $l
   <?php foreach ($groups as $gcode => $g): ?>
     <fieldset>
       <legend><?= h($g['name'] ?: $gcode) ?></legend>
+      <?php if ($gcode === 'kenshin_gairai') { entry_form_kenshin($g['items'], $entries, $locked); echo '</fieldset>'; continue; } ?>
       <table class="entry-table">
         <?php foreach ($g['items'] as $code => $it):
             // 会議の4項目は、左右の欄ごとに「時刻＋会議・委員会名」の組の表にまとめて出す

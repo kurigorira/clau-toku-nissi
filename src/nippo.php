@@ -41,10 +41,34 @@ function nippo_ka(): array
     ];
 }
 
-/** 医科合計の下の再掲行。 */
+/**
+ * 当直者が日報から転記する科。健診科は健診センターが自分の画面で入力する（2026-12〜）ので除く。
+ * 紙の医科合計には健診科も入っているので、照合には紙の「健診科の合計」（照合欄 raiin_row_kenshin・shinrai_row_kenshin）を使う。
+ */
+function nippo_ka_tenki(): array
+{
+    $ka = nippo_ka();
+    unset($ka['kenshin']);
+    return $ka;
+}
+
+/** 医科合計の下の再掲行。ドック・健診の行は、健診科の分を健診センターが入力するので転記しない（2026-12〜）。 */
 function nippo_saikei(): array
 {
-    return ['rehab' => 'リハビリ', 'dock' => 'ドック', 'kenshin' => '健診', 'houshin' => '訪問診療科'];
+    return ['rehab' => 'リハビリ', 'houshin' => '訪問診療科'];
+}
+
+/**
+ * 外来の項目のうち、画面に欄を出さないもの。
+ * 日報の健診科（照合用に自動で入る nippo_ks_*）と、2026-12 で入力をやめた再掲のドック・健診、健診科新患内訳（過去の値だけ残る）。
+ */
+function nippo_hidden_codes(): array
+{
+    $c = ['gkn_uchi_dock', 'gkn_uchi_kenshin'];
+    foreach (nippo_slots() as $s => $_) {
+        array_push($c, "nippo_ks_raiin_{$s}", "nippo_ks_shinrai_{$s}", "gr_dock_{$s}", "gr_kenshin_{$s}");
+    }
+    return $c;
 }
 
 /** 訪問診療科内訳（再掲）。紙の並び順。値は医療保険の訪問系の項目（訪問看護・リハビリ科・栄養科・薬剤部の欄）に入る。 */
@@ -104,14 +128,12 @@ function nippo_codes(): array
 {
     $c = [];
     foreach (['gk', 'gkn'] as $pre) {
-        foreach (nippo_ka() as $ka => $_) {
+        foreach (nippo_ka_tenki() as $ka => $_) {
             foreach (nippo_slots() as $s => $_s) {
                 $c[] = "{$pre}_{$ka}_{$s}";
             }
         }
     }
-    $c[] = 'gkn_uchi_dock';
-    $c[] = 'gkn_uchi_kenshin';
     foreach (nippo_saikei() as $k => $_) {
         foreach (nippo_slots() as $s => $_s) {
             $c[] = "gr_{$k}_{$s}";
@@ -147,7 +169,7 @@ function nippo_control_names(): array
         }
         $n["{$t}_all"] = true;
         foreach (nippo_ka() as $ka => $_) {
-            $n["{$t}_row_{$ka}"] = false;   // 各科の行の「合計」列。打てば照合する
+            $n["{$t}_row_{$ka}"] = $ka === 'kenshin';   // 各科の行の「合計」列。打てば照合する。健診科だけは必須（医科合計との照合に使う）
         }
     }
     $n['kaigo_total']       = true;
@@ -223,23 +245,32 @@ function nippo_check(array $v, array $c, string $date): array
     $errors = $warnings = [];
     $slots  = nippo_slots();
 
-    // 1. 外来：時間帯ごと・科ごとの合計 ＝ 紙の医科合計
+    // 1. 外来：健診科を除く科の合計 ＋ 紙の健診科の合計 ＝ 紙の医科合計。
+    //    時間帯ごとの差（紙の医科合計 − 健診科以外の合計）は健診科の分になるはずなので、マイナスなら打ち間違い
     foreach (['raiin' => ['gk', '来院'], 'shinrai' => ['gkn', '新来']] as $t => [$pre, $label]) {
-        $all = 0;
+        $all = $slotAll = 0;
+        $diffs = [];
         foreach ($slots as $s => $sname) {
             $sum = 0;
-            foreach (nippo_ka() as $ka => $_) {
+            foreach (nippo_ka_tenki() as $ka => $_) {
                 $sum += $v["{$pre}_{$ka}_{$s}"];
             }
             $all += $sum;
-            if ($c["{$t}_{$s}"] !== null && $c["{$t}_{$s}"] !== $sum) {
-                $errors["c:{$t}_{$s}"] = "{$label} {$sname}：科別の合計 {$sum} ≠ 紙の医科合計 {$c["{$t}_{$s}"]}";
+            $ctl  = (int)$c["{$t}_{$s}"];
+            $slotAll += $ctl;
+            $diffs[]  = $sname . ' ' . ($ctl - $sum);
+            if ($ctl < $sum) {
+                $errors["c:{$t}_{$s}"] = "{$label} {$sname}：健診科を除く科別の合計 {$sum} が、紙の医科合計 {$ctl} より多くなっています";
             }
         }
-        if ($c["{$t}_all"] !== null && $c["{$t}_all"] !== $all) {
-            $errors["c:{$t}_all"] = "{$label} 合計：科別の合計 {$all} ≠ 紙の医科合計 {$c["{$t}_all"]}";
+        $ks = (int)$c["{$t}_row_kenshin"];
+        if ($c["{$t}_all"] !== null && $c["{$t}_all"] !== $slotAll) {
+            $errors["c:{$t}_all"] = "{$label} 合計：時間帯ごとの医科合計を足すと {$slotAll} ≠ 紙の医科合計 {$c["{$t}_all"]}";
+        } elseif ($all + $ks !== $slotAll) {
+            $errors["c:{$t}_row_kenshin"] = "{$label}：健診科を除く科別の合計 {$all} ＋ 紙の健診科の合計 {$ks} ＝ " . ($all + $ks)
+                . " ≠ 紙の医科合計 {$slotAll}（医科合計との差＝健診科のはずの数：" . implode('・', $diffs) . '）';
         }
-        foreach (nippo_ka() as $ka => $kname) {
+        foreach (nippo_ka_tenki() as $ka => $kname) {
             if ($c["{$t}_row_{$ka}"] === null) {
                 continue;
             }
@@ -307,22 +338,8 @@ function nippo_check(array $v, array $c, string $date): array
     }
 
     // 5. 警告だけにするもの
-    $kenshinRow = $dockKenshin = 0;
-    foreach ($slots as $s => $_) {
-        $kenshinRow  += $v["gk_kenshin_{$s}"];
-        $dockKenshin += $v["gr_dock_{$s}"] + $v["gr_kenshin_{$s}"];
-    }
-    if ($kenshinRow !== $dockKenshin) {
-        $warnings[] = "健診科の行の合計 {$kenshinRow} が、再掲のドック＋健診 {$dockKenshin} と違います";
-    }
-    $kenshinNew = 0;
-    foreach ($slots as $s => $_) {
-        $kenshinNew += $v["gkn_kenshin_{$s}"];
-    }
-    if ($kenshinNew !== $v['gkn_uchi_dock'] + $v['gkn_uchi_kenshin']) {
-        $warnings[] = "健診科の新来 {$kenshinNew} が、健診科新患内訳（ドック＋健診）"
-            . ($v['gkn_uchi_dock'] + $v['gkn_uchi_kenshin']) . ' と違います';
-    }
+    // 健診センターが入力した健診科の患者数・新患（2026-12〜）と、日報の健診科
+    $warnings = array_merge($warnings, nippo_kenshin_diff($date, nippo_kenshin_of($v, $c)));
     // 訪問看護・地域支援が入れた30分以上／以内の内訳と、日報の合計
     foreach (['houkan' => ['訪問看護（介護）', '訪問看護'], 'houkai' => ['訪問介護', '地域支援']] as $k => [$label, $who]) {
         $r = db_row(
@@ -336,19 +353,109 @@ function nippo_check(array $v, array $c, string $date): array
         }
     }
 
-    // 健診センターが入力した人数（健診・人間ドック。2026-12〜）と、日報の再掲
-    foreach (['dock' => '人間ドック', 'kenshin' => '健康診断'] as $k => $label) {
-        $row = 0;
-        foreach ($slots as $s => $_) {
-            $row += $v["gr_{$k}_{$s}"];
-        }
-        $in = db_row('SELECT value_num FROM d_daily_value WHERE hizuke = ? AND item_code = ? AND value_num IS NOT NULL', [$date, "{$k}_ninzu"]);
-        if ($in && (int)$in['value_num'] !== $row) {
-            $warnings[] = "{$label}：健診センターが入力した人数 " . (int)$in['value_num'] . " が、日報の再掲 {$row} と違います";
+    return ['errors' => $errors, 'warnings' => $warnings];
+}
+
+/** 日報の健診科の人数（時間帯ごと）＝紙の医科合計 − 健診科以外の合計。nippo_ks_* の item_code => int で返す。 */
+function nippo_kenshin_of(array $v, array $c): array
+{
+    $out = [];
+    foreach (['raiin' => 'gk', 'shinrai' => 'gkn'] as $t => $pre) {
+        foreach (nippo_slots() as $s => $_) {
+            $sum = 0;
+            foreach (nippo_ka_tenki() as $ka => $_k) {
+                $sum += $v["{$pre}_{$ka}_{$s}"] ?? 0;
+            }
+            $out["nippo_ks_{$t}_{$s}"] = (int)($c["{$t}_{$s}"] ?? 0) - $sum;
         }
     }
+    return $out;
+}
 
-    return ['errors' => $errors, 'warnings' => $warnings];
+/** その日に保存されている値（item_code の前半 $prefix ＋ 時間帯）。1つも無ければ空。 */
+function nippo_slot_values(string $date, string $prefix): array
+{
+    $out = [];
+    foreach (nippo_slots() as $s => $_) {
+        $r = db_row('SELECT value_num FROM d_daily_value WHERE hizuke = ? AND item_code = ? AND value_num IS NOT NULL', [$date, $prefix . $s]);
+        if ($r) {
+            $out[$s] = (int)$r['value_num'];
+        }
+    }
+    return $out;
+}
+
+/**
+ * 健診センターが入力した健診科の患者数・新患と、日報（紙）の健診科を見比べる。違えば注意の文を返す。
+ * どちらかがまだ入っていなければ何も返さない。$paper を渡さなければ、保存済みの日報の値と比べる。
+ */
+function nippo_kenshin_diff(string $date, ?array $paper = null): array
+{
+    $warn = [];
+    foreach (['raiin' => ['gk_kenshin_', '患者数'], 'shinrai' => ['gkn_kenshin_', '新患']] as $t => [$pre, $label]) {
+        $in = nippo_slot_values($date, $pre);
+        $p  = [];
+        if ($paper === null) {
+            $p = nippo_slot_values($date, "nippo_ks_{$t}_");
+        } else {
+            foreach (nippo_slots() as $s => $_) {
+                $p[$s] = $paper["nippo_ks_{$t}_{$s}"];
+            }
+        }
+        if (!$in || !$p) {
+            continue;
+        }
+        $list = [];
+        foreach (nippo_slots() as $s => $sname) {
+            if (isset($in[$s]) && isset($p[$s]) && $in[$s] !== $p[$s]) {
+                $list[] = "{$sname} 健診センター {$in[$s]}・日報 {$p[$s]}";
+            }
+        }
+        if ($list) {
+            $warn[] = "健診科の{$label}：健診センターの入力と日報が違います（" . implode('、', $list) . '）';
+        }
+    }
+    return $warn;
+}
+
+/**
+ * 日報は保存されているのに、健診センターが健診科の患者数・新患をまだ入れ終えていない日。
+ * この日の外来患者数・新患は健診科の分が足りないので、病院日誌・本部報告に注意を出す。
+ */
+function nippo_kenshin_missing(string $from, string $to): array
+{
+    $codes = [];
+    foreach (nippo_slots() as $s => $_) {
+        array_push($codes, "gk_kenshin_{$s}", "gkn_kenshin_{$s}");
+    }
+    $ph   = implode(',', array_fill(0, count($codes), '?'));
+    $done = [];
+    foreach (db_all("SELECT hizuke, COUNT(*) AS n FROM d_daily_value
+                      WHERE hizuke BETWEEN ? AND ? AND item_code IN ($ph) AND value_num IS NOT NULL GROUP BY hizuke",
+                    array_merge([$from, $to], $codes)) as $r) {
+        $done[$r['hizuke']] = (int)$r['n'] === count($codes);
+    }
+    $out = [];
+    foreach (db_all("SELECT hizuke FROM d_daily_value
+                      WHERE hizuke BETWEEN ? AND ? AND item_code = 'gk_naika_am' AND value_num IS NOT NULL ORDER BY hizuke",
+                    [$from, $to]) as $r) {
+        if (empty($done[$r['hizuke']])) {
+            $out[] = $r['hizuke'];
+        }
+    }
+    return $out;
+}
+
+/** 上の日があるときの注意の文（無ければ空文字）。 */
+function nippo_kenshin_missing_note(string $from, string $to): string
+{
+    $days = nippo_kenshin_missing($from, $to);
+    if (!$days) {
+        return '';
+    }
+    $more = count($days) > 6 ? ' ほか' . (count($days) - 6) . '日' : '';   // 病院日誌の欄に収まる長さにする
+    return '外来患者数・新患に、健診科の分がまだ入っていない日があります（健診センターが未入力）：'
+        . implode('・', array_map(fn($d) => date('n/j', strtotime($d)), array_slice($days, -6))) . $more;
 }
 
 /** 保存済みの値を item_code => int で返す（転記欄のぶんだけ）。 */
@@ -371,20 +478,23 @@ function nippo_load(string $date): array
  * 紙の合計をもう一度打たなくても保存し直せるようにするため
  * （保存できた時点で、紙の合計と一致していたことは確かめてある）。
  */
-function nippo_controls_from(array $v): array
+function nippo_controls_from(array $v, string $date): array
 {
     $c = [];
     foreach (['raiin' => 'gk', 'shinrai' => 'gkn'] as $t => $pre) {
+        // 健診科は保存しておいた日報の値。健診センターの入力に変える前（2026-12 まで）の日は、そのとき転記した健診科の行
+        $ks  = nippo_slot_values($date, "nippo_ks_{$t}_") ?: nippo_slot_values($date, "{$pre}_kenshin_");
         $all = 0;
         foreach (nippo_slots() as $s => $_) {
-            $sum = 0;
-            foreach (nippo_ka() as $ka => $_k) {
+            $sum = $ks[$s] ?? 0;
+            foreach (nippo_ka_tenki() as $ka => $_k) {
                 $sum += $v["{$pre}_{$ka}_{$s}"] ?? 0;
             }
             $c["{$t}_{$s}"] = $sum;
             $all += $sum;
         }
-        $c["{$t}_all"] = $all;
+        $c["{$t}_all"]         = $all;
+        $c["{$t}_row_kenshin"] = array_sum($ks);
     }
     $kaigo = 0;
     foreach (array_keys(nippo_kaigo()) as $code) {
@@ -405,14 +515,17 @@ function nippo_controls_from(array $v): array
  * - 外来の項目と、病棟・通所リハ・訪問看護などの項目を、1つのトランザクションで書く
  * - 書いた部署は提出状態を「下書き」にする（提出はそれぞれの部署が確かめてから行う）
  * - すでに提出・確定している部署の値は上書きしない。違う値があれば返す
+ * - 健診科は健診センターの画面には書かず、照合用（nippo_ks_*）として外来に残す
  *
  * @return array ['saved' => 件数, 'depts' => [書いた部署], 'skipped' => [dept_id => [[item_code, 保存済み, 日報], ...]], 'warnings' => [...]]
  */
-function nippo_save(string $date, array $v, string $userId): array
+function nippo_save(string $date, array $v, array $c, string $userId): array
 {
     $items  = all_items($date);
     $byDept = [];
-    foreach (nippo_codes() as $code) {
+    $ks     = nippo_kenshin_of($v, $c);
+    $v     += $ks;
+    foreach (array_merge(nippo_codes(), array_keys($ks)) as $code) {
         if (!isset($items[$code])) {
             continue;   // マスタに無い（有効期間外）。書かない
         }
@@ -693,32 +806,6 @@ function nippo_gairai_from_xlsx(array $sheets, string $date): array
         }
     }
 
-    // ---- 健診科新患内訳（「※健診科新患内訳」の列の「ドック」「健診」の1つ下） ----
-    $uchiCol = null;
-    foreach ($grid as $r => $row) {
-        foreach ($row as $col => $x) {
-            if (mb_strpos(nippo_norm($x), '健診科新患内訳') !== false) {
-                [$uchiRow, $uchiCol] = [$r, $col];
-                break 2;
-            }
-        }
-    }
-    if ($uchiCol === null) {
-        $errors[] = '「健診科新患内訳」が見つかりません。';
-    } else {
-        foreach (['ドック' => 'gkn_uchi_dock', '健診' => 'gkn_uchi_kenshin'] as $label => $code) {
-            $hit = $find($label, $uchiRow, $uchiCol);
-            if (!$hit) {
-                $errors[] = "健診科新患内訳の「{$label}」が見つかりません。";
-                continue;
-            }
-            $n = $num($hit[0][0] + 1, $uchiCol, "健診科新患内訳 {$label}");
-            if ($n !== null) {
-                $v[$code] = $n;
-            }
-        }
-    }
-
     // ---- 介護（見出しの1つ下）、介護合計 ----
     foreach (nippo_kaigo() + ['c:kaigo_total' => '介護合計'] as $code => $label) {
         $hit = $find($label, $sumRow);
@@ -772,6 +859,15 @@ function nippo_gairai_from_xlsx(array $sheets, string $date): array
 
     if ($errors) {
         return ['v' => [], 'c' => [], 'errors' => $errors, 'notes' => []];
+    }
+    // 健診科は健診センターが入力する（2026-12〜）。日報の健診科は、医科合計との照合に使う合計だけを残す
+    foreach (['raiin' => 'gk', 'shinrai' => 'gkn'] as $t => $pre) {
+        $sum = 0;
+        foreach (nippo_slots() as $s => $_) {
+            $sum += $v["{$pre}_kenshin_{$s}"] ?? 0;
+            unset($v["{$pre}_kenshin_{$s}"]);
+        }
+        $c["{$t}_row_kenshin"] = $sum;
     }
     $notes[] = "外来日報（「{$sheetName}」シート）から " . count($v) . ' 欄を読み込みました。';
     return ['v' => $v, 'c' => $c, 'errors' => [], 'notes' => $notes];

@@ -38,7 +38,7 @@ $warnings = [];
 $skipped  = [];
 
 // 日報の欄以外の外来の入力項目（外来癌化学療法など）。旧日誌からの移行専用の欄は出さない
-$nippoSet = array_flip(nippo_codes());
+$nippoSet = array_flip(array_merge(nippo_codes(), nippo_hidden_codes()));
 $others   = [];
 foreach (input_items_of_dept('gairai', $date) as $code => $it) {
     if (!isset($nippoSet[$code]) && strpos($code, '_ikou') === false) {
@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($errors) {
             $messages[] = ['紙の合計と合わない欄があります。赤い欄を確かめてください（まだ保存していません）。', 'error'];
         } else {
-            $res = nippo_save($date, $vals, $user['user_id']);
+            $res = nippo_save($date, $vals, $ctl, $user['user_id']);
             if ($otherVals) {
                 $o = save_dept_entries($date, 'gairai', $otherVals, $user['user_id']);
                 $res['saved'] += $o['saved'];
@@ -122,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     // 保存済みの日なら、照合欄は保存済みの値から埋める（行ごとの合計は任意なので空のまま）
     if ($saved) {
-        foreach (nippo_controls_from($saved) as $name => $x) {
+        foreach (nippo_controls_from($saved, $date) as $name => $x) {
             $raw["c:{$name}"] = (string)$x;
         }
     }
@@ -265,13 +265,15 @@ page_header('電子カルテ日報の転記', $user);
       <caption><?= h($title) ?></caption>
       <tr><th>科名</th>
         <?php foreach (nippo_slots() as $s => $sn): ?><th><?= h($sn) ?><?= isset(nippo_slot_sub()[$s]) ? '<br><small>' . h(nippo_slot_sub()[$s]) . '</small>' : '' ?></th><?php endforeach; ?>
-        <th class="ctlh">合計<br><small>任意</small></th></tr>
+        <th class="ctlh">合計<br><small>任意（健診科は必須）</small></th></tr>
       <?php foreach (nippo_ka() as $ka => $kn): ?>
       <tr><th class="rowh"><?= h($kn) ?></th>
-        <?php foreach (nippo_slots() as $s => $sn): ?>
+        <?php if ($ka === 'kenshin'): ?>
+          <td colspan="<?= count(nippo_slots()) ?>" class="by-kenshin">健診センターが入力（紙の合計だけ打つ→）</td>
+        <?php else: foreach (nippo_slots() as $s => $sn): ?>
           <td><?= $cell("{$pre}_{$ka}_{$s}", "{$kn} {$sn}") ?></td>
-        <?php endforeach; ?>
-        <td class="ctlc"><?= $ctlCell("{$t}_row_{$ka}", "{$kn} 合計", false) ?></td></tr>
+        <?php endforeach; endif; ?>
+        <td class="ctlc"><?= $ctlCell("{$t}_row_{$ka}", "{$kn} 合計", $ka === 'kenshin') ?></td></tr>
       <?php endforeach; ?>
       <tr class="sumrow"><th class="rowh">医科合計<br><small>紙の値</small></th>
         <?php foreach (nippo_slots() as $s => $sn): ?>
@@ -280,11 +282,6 @@ page_header('電子カルテ日報の転記', $user);
         <td class="ctlc"><?= $ctlCell("{$t}_all", '医科合計 合計') ?></td></tr>
     </table>
     <?php endforeach; ?>
-    <table class="nippo">
-      <caption>健診科新患内訳</caption>
-      <tr><th class="rowh">ドック</th><td><?= $cell('gkn_uchi_dock', '健診科新患内訳 ドック') ?></td></tr>
-      <tr><th class="rowh">健診</th><td><?= $cell('gkn_uchi_kenshin', '健診科新患内訳 健診') ?></td></tr>
-    </table>
   </div>
 
   <div class="nippo-pair">
@@ -357,7 +354,7 @@ page_header('電子カルテ日報の転記', $user);
 
 <?php if ($hasData):
     $show = [
-        ['外来患者数（①）', 'gairai_ippan', '医科合計 − ドック − 健診 − 訪問診療科'],
+        ['外来患者数（①）', 'gairai_ippan', '医科合計 − 健診科（ドック＋健診） − 訪問診療科'],
         ['新患数（①）',     'gairai_new_total', '新来合計'],
         ['医科合計（①総合計）', 'gairai_total', ''],
         ['介護合計',         'kaigo_nippo_total', ''],
@@ -367,6 +364,8 @@ page_header('電子カルテ日報の転記', $user);
     ];
     $month = period_values(substr($date, 0, 8) . '01', $date); ?>
   <h2>この日報から計算される値</h2>
+  <?php $ksNote = nippo_kenshin_missing_note(substr($date, 0, 8) . '01', $date); ?>
+  <?php if ($ksNote !== ''): ?><p class="flash flash-warn"><?= h($ksNote) ?>。健診センターが入力すると、下の数字に自動で足されます。</p><?php endif; ?>
   <table class="report">
     <tr><th>項目</th><th>当日</th><th>今月累計</th><th>計算</th></tr>
     <?php foreach ($show as [$lab, $code, $how]): ?>

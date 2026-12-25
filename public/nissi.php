@@ -14,6 +14,7 @@ require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/calc.php';
 require_once __DIR__ . '/../src/repository.php';
 require_once __DIR__ . '/../src/kaigi.php';
+require_once __DIR__ . '/../src/nippo.php';
 
 $user  = require_login();
 $date  = valid_date($_GET['hizuke'] ?? null) ?? date('Y-m-d', strtotime('-1 day'));
@@ -92,6 +93,7 @@ $tokki = db_all('SELECT * FROM d_tokki WHERE hizuke = ? AND deleted_at IS NULL O
           <td class="n"><?= num($gm('iryou_kaigo_total') === null ? null : $gm('iryou_kaigo_total') / $mdays, 1) ?></td>
           <td class="n"><?= num($gm('gairai_new_total') === null ? null : $gm('gairai_new_total') / $mdays, 1) ?></td></tr>
       </table>
+      <?php if (($ksNote = nippo_kenshin_missing_note($monthStart, $date)) !== ''): ?><p class="nf-note nf-warn">※<?= h($ksNote) ?></p><?php endif; ?>
     </td>
     <td class="nf-c2">
       <table class="nf-t">

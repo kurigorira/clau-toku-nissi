@@ -59,6 +59,9 @@ h2 { font-size: 16px; margin: 20px 0 8px; }
 .entry-table th.req::after { content: " ※"; color: #c33; }
 .entry-table td { padding: 3px 0; }
 .entry-table input.num { text-align: right; }
+.kenshin-gairai { width: auto; }
+.kenshin-gairai td { padding: 3px 18px 3px 0; }
+.nippo .by-kenshin { text-align: center; color: #555; font-size: 12px; background: #f1f3f5; }
 .entry-table .unit { margin-left: 6px; color: #555; }
 .note { color: #888; font-size: 12px; margin-left: 8px; }
 
@@ -175,6 +178,7 @@ button.primary { background: #2c5578; color: #fff; border: 1px solid #234763; fo
 .nf-kaigi tr.kr > td { height: 22px; }
 .nf-t .name { min-width: 4em; }
 .nf-note { margin: 2px 4px; font-size: 10px; }
+.nf-warn { color: #c33; }
 .nf-tokki { padding: 3px 6px !important; height: 70px; }
 .nf-tokki-h { font-size: 12px; margin-bottom: 2px; }
 .nf-none { margin: 0 0 0 4em; }
