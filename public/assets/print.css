@@ -46,6 +46,8 @@ h1 { display: inline-block; margin-right: 6mm; vertical-align: baseline; }
 .nf-t .tate { padding: 0.3mm 0.2mm; }
 .nf-t .tate-sub { font-size: 7pt; }
 .nf-t .opename { font-size: 8.2pt; }
+/* 手術・術名・内視鏡術・救急搬入の列は23行あるので、行を詰めてほかの列と高さをそろえる（A4 1枚に収める） */
+.nf-c3 .nf-t th, .nf-c3 .nf-t td { padding-top: 0.2mm; padding-bottom: 0.2mm; line-height: 1.2; }
 .nf-kensa { font-size: 8pt; }
 .nf-kensa th, .nf-kensa td { padding-left: 0.5mm; padding-right: 0.5mm; }
 .nf-t .memo { height: 12mm; }

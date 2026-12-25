@@ -114,7 +114,7 @@ $tokki = db_all('SELECT * FROM d_tokki WHERE hizuke = ? AND deleted_at IS NULL O
     <td class="nf-c3">
       <table class="nf-t">
         <?php $ope = [['外　科', 'ope_geka'], ['整　形', 'ope_seikei'], ['脳外科', 'ope_noge'], ['形　成', 'ope_keisei'],
-                      ['その他', 'ope_other'], ['計', 'ope_total'], ['うち全麻', 'ope_zenma']];
+                      ['その他', 'ope_other'], ['計', 'ope_total'], ['うち全麻', 'ope_zenma'], ['うち鏡視下', 'ope_kyoushika']];
         foreach ($ope as $i => [$lab, $c]): ?>
           <tr><?php if ($i === 0): ?><th rowspan="<?= count($ope) ?>" class="tate"><?= $tate('手術') ?></th><?php endif; ?>
             <th><?= h($lab) ?></th><td class="n"><?= $nu($g($c), '件') ?></td></tr>
@@ -122,6 +122,12 @@ $tokki = db_all('SELECT * FROM d_tokki WHERE hizuke = ? AND deleted_at IS NULL O
         <?php foreach (['①', '②', '③', '④', '⑤', '⑥'] as $i => $no): ?>
           <tr><?php if ($i === 0): ?><th rowspan="6" class="tate"><?= $tate('術名') ?></th><?php endif; ?>
             <td colspan="2" class="opename" title="<?= h($tx('ope_name' . ($i + 1))) ?>"><?= h($no) ?> <?= h($tx('ope_name' . ($i + 1))) ?></td></tr>
+        <?php endforeach; ?>
+        <?php /* 内視鏡術は手術とは別の枠（2026-12〜。内視鏡室の画面で入れる） */ ?>
+        <tr><th rowspan="4" class="tate"><?= $tate('内視鏡術') ?></th>
+          <th>件　数</th><td class="n"><?= $nu($g('ope_naishikyo'), '件') ?></td></tr>
+        <?php foreach (['①', '②', '③'] as $i => $no): $jutsu = $tx('naishikyo_jutsu' . ($i + 1)); ?>
+          <tr><td colspan="2" class="opename" title="<?= h($jutsu) ?>"><?= h($no) ?> <?= h($jutsu) ?></td></tr>
         <?php endforeach; ?>
         <tr><th rowspan="5" class="tate"><?= $tate('救急搬入') ?></th>
           <th>入　院</th><td class="n"><?= $nu($g('qq_nyuin'), '名') ?></td></tr>

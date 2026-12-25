@@ -110,7 +110,7 @@ function honbu_kensa(): array
     return [
         ['胃カメラ', 'egd_total'],
         ['大腸ファイバー', 'cf_total'],
-        ['消化管内視鏡（再掲）', null],
+        ['消化管内視鏡（再掲）', 'ope_naishikyo'],   // 内視鏡術の件数（2026-12〜）
         ['CT', 'ct_total'],
         ['PET-CT', null],
         ['MRI', 'mri_total'],

@@ -80,6 +80,10 @@ naishikyo_other_nyuin,その他（BF等） 入院,naishikyo,naishikyo,内視鏡,
 naishikyo_other_gairai,その他（BF等） 外来,naishikyo,naishikyo,内視鏡,input,,int,件,900,1,0,100,,③!X,,sum
 naishikyo_other_total,その他（BF等） 入＋外,naishikyo,naishikyo,内視鏡,sum,"naishikyo_other_nyuin,naishikyo_other_gairai",int,件,910,0,,,,,,sum
 naishikyo_other_name,その他（BF等） 検査名,naishikyo,naishikyo,内視鏡,input,,text,,915,0,,,,③（紙）,BFなど検査名。患者数統計表③の「検査名」欄（2026-12〜）,sum
+ope_naishikyo,内視鏡術 件数,naishikyo,naishikyo_jutsu,内視鏡術,input,,int,件,916,1,0,50,,⑦!O,EGD・CSなどの件数の内数（再掲）。病院日誌の「内視鏡術」・本部報告の「消化管内視鏡（再掲）」に出る（2026-12 手術室の画面から移した）,sum
+naishikyo_jutsu1,内視鏡術 術式①,naishikyo,naishikyo_jutsu,内視鏡術,input,,text,,917,0,,,,,ポリペクトミー・EMR・ESD など。病院日誌の「内視鏡術」に出る（2026-12〜）,sum
+naishikyo_jutsu2,内視鏡術 術式②,naishikyo,naishikyo_jutsu,内視鏡術,input,,text,,918,0,,,,,,sum
+naishikyo_jutsu3,内視鏡術 術式③,naishikyo,naishikyo_jutsu,内視鏡術,input,,text,,919,0,,,,,,sum
 ct_nyuin,CT 入院,housha,housha,放射線科,input,,int,件,1000,1,0,200,,④!C,,sum
 ct_gairai,CT 外来,housha,housha,放射線科,input,,int,件,1010,1,0,200,,④!D,,sum
 ct_total,CT 入＋外,housha,housha,放射線科,sum,"ct_nyuin,ct_gairai",int,件,1020,0,,,k1,④!E,病院日誌のＣＴはこの合計,sum
@@ -144,8 +148,7 @@ ope_other_name,手術 その他 科名,ope,ope,手術室,input,,text,,1850,0,,,o
 ope_excel_other,手術 その他（Excel⑦相当）,ope,ope,手術室,sum,"ope_keisei,ope_other",int,件,1860,0,,,,⑦!I,,sum
 ope_total,手術 合計,ope,ope,手術室,sum,"ope_geka,ope_seikei,ope_noge,ope_keisei,ope_other",int,件,1870,0,,,,⑦!K,,sum
 ope_zenma,全身麻酔,ope,ope,手術室,input,,int,件,1880,1,0,50,zenma,⑦!M,,sum
-ope_kyoushika,鏡視下手術,ope,ope,手術室,input,,int,件,1890,1,0,50,,⑦!N,,sum
-ope_naishikyo,内視鏡術,ope,ope,手術室,input,,int,件,1900,1,0,50,,⑦!O,,sum
+ope_kyoushika,鏡視下手術,ope,ope,手術室,input,,int,件,1890,1,0,50,,⑦!N,手術の件数の内数（再掲）。術式は術名の欄に入れる。病院日誌の「うち鏡視下」・本部報告の「鏡視下手術（再掲）」に出る,sum
 ope_name1,術名①,ope,ope_name,術名,input,,text,,1910,0,,,j1,,,sum
 ope_name2,術名②,ope,ope_name,術名,input,,text,,1920,0,,,j2,,,sum
 ope_name3,術名③,ope,ope_name,術名,input,,text,,1930,0,,,j3,,,sum
